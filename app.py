@@ -3245,8 +3245,48 @@ async def api_me(request):
 
 
 async def api_redeem(request):
-    return aiohttp.web.json_response({"ok": False, "error": "Coupons are no longer used"})
-
+    s, err = _require_auth(request)
+    if err: return err
+    try: body = await request.json()
+    except Exception: return aiohttp.web.json_response({"ok": False, "error": "Invalid request"})
+    submitted = str(body.get("code", "") or "").strip()
+    code = _normalize_coupon_code(submitted)
+    coupons = load_coupons()
+    if code not in coupons and submitted:
+        submitted_url = submitted.rstrip("/").lower()
+        for saved_code, saved in coupons.items():
+            dest = str((saved or {}).get("destination_url") or "").strip().rstrip("/").lower()
+            if dest and submitted_url == dest:
+                code = str(saved_code).upper()
+                break
+    if code not in coupons or coupons[code].get("used_by"):
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid or expired coupon"})
+    username = s["username"]
+    coupon = coupons[code]
+    assigned_to = coupon.get("assigned_to")
+    if assigned_to and assigned_to != username:
+        return aiohttp.web.json_response({"ok": False, "error": "This coupon belongs to another user"})
+    users = load_users()
+    user = users.get(username)
+    if not user: return aiohttp.web.json_response({"ok": False, "error": "User not found"}, status=404)
+    now = time.time()
+    credits = int(coupon.get("credits", 0) or 0)
+    coupon["used_by"], coupon["used_at"] = username, now
+    user["credits"] = int(user.get("credits", 0) or 0) + credits
+    task = user.get("task_reward") or {}
+    task_active = task.get("status") in ("assigned", "coupon_ready")
+    matches = (str(coupon.get("task_id") or "") == str(task.get("task_id") or "") and bool(coupon.get("task_id"))) or str(task.get("coupon_code") or "").upper() == code or (coupon.get("source") == "vplink_coupon" and task_active and (not assigned_to or assigned_to == username))
+    task_reset = bool(task_active and matches)
+    if task_reset:
+        user["task_reward"] = {"status": "ready", "last_redeemed": now}
+        links = _load_task_links()
+        for item in links:
+            if str(item.get("coupon_code") or "").upper() == code:
+                item.update({"status": "redeemed", "redeemed_by": username, "redeemed_at": now})
+        _save_task_links(links)
+    save_coupons(coupons)
+    save_users(users)
+    return aiohttp.web.json_response({"ok": True, "credits_added": credits, "new_balance": user["credits"], "task_reset": task_reset})
 
 async def api_start_guild(request):
     s = _current_user(request)
@@ -4315,22 +4355,39 @@ async def api_admin_login(request):
 
 
 async def api_admin_create_coupon(request):
-    s, _err = _require_admin(request)
-    if _err:
-        return _err
-    body = await request.json()
-    credits = max(1, int(body.get("credits", 1)))
-    count = max(1, min(20, int(body.get("count", 1))))
-    coupons = load_coupons()
-    codes = []
-    now_t = time.time()
-    for _ in range(count):
-        code = "DIABLO-" + secrets.token_hex(4).upper()
-        coupons[code] = {"credits": credits, "created": now_t, "used_by": None}
-        codes.append(code)
-    save_coupons(coupons)
-    return aiohttp.web.json_response({"ok": True, "code": codes[0], "codes": codes, "credits": credits, "count": len(codes)})
-
+    s, err = _require_admin(request)
+    if err: return err
+    try:
+        body = await request.json()
+        credits = max(1, min(100000, int(body.get("credits", 4))))
+        count = max(1, min(20, int(body.get("count", 1))))
+    except Exception:
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid credits or quantity"})
+    token = (os.environ.get("VPLINK_API_TOKEN") or "").strip()
+    if not token:
+        return aiohttp.web.json_response({"ok": False, "error": "VPLINK_API_TOKEN is not configured in hosting Environment Variables."}, status=503)
+    coupons, links = load_coupons(), _load_task_links()
+    generated, failures = [], []
+    timeout = aiohttp.ClientTimeout(total=25)
+    async with _task_pool_lock:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            for _ in range(count):
+                code = "DIABLO-" + secrets.token_hex(4).upper()
+                destination = "https://" + code + ".com"
+                short, error = await _vplink_shorten(session, destination, token)
+                if error:
+                    failures.append({"code": code, "error": error})
+                    continue
+                now = time.time()
+                coupons[code] = {"credits": credits, "created": now, "used_by": None, "source": "vplink_coupon",
+                                 "status": "unused", "destination_url": destination, "short_url": short}
+                links.append({"id": secrets.token_hex(8), "url": short, "destination_url": destination,
+                              "coupon_code": code, "provider": "vplink", "status": "available", "created_at": now})
+                generated.append({"code": code, "short_url": short})
+        save_coupons(coupons)
+        _save_task_links(links)
+    return aiohttp.web.json_response({"ok": bool(generated), "generated": generated, "failed": len(failures),
+                                      "failures": failures, "credits": credits})
 
 async def api_admin_coupons(request):
     s, _err = _require_admin(request)
