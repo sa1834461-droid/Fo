@@ -519,8 +519,8 @@ async def _get_total_match_count() -> int:
 
 
 # ==================== USERS & COUPONS ====================
-# Credits are unlimited for every user. The frontend shows "∞".
-INFINITE_CREDITS = 999999999
+# New accounts start with four credits; each launched account costs one credit.
+DEFAULT_USER_CREDITS = 4
 
 def _get_bootstrap_admin_password() -> str:
     global _GENERATED_ADMIN_PASSWORD
@@ -584,7 +584,7 @@ def _ensure_user(users: dict, session: dict) -> dict:
         rec = {
             "password": "",
             "is_admin": bool(session.get("is_admin", False)),
-            "credits": INFINITE_CREDITS,
+            "credits": DEFAULT_USER_CREDITS,
             "guilds": [],
             "created": time.time(),
         }
@@ -3150,7 +3150,7 @@ async def api_register(request):
     users[u] = {
         "password": _hash_password(p),
         "is_admin": False,
-        "credits": 0,
+        "credits": DEFAULT_USER_CREDITS,
         "guilds": [],
         "created": time.time(),
     }
@@ -3314,7 +3314,13 @@ async def api_start_guild(request):
         return aiohttp.web.json_response({"ok": False, "error": "Another squad launch is already in progress. Wait a moment and retry."})
     users = load_users()
     u = _ensure_user(users, s)
-    # No coin system: no balance check, no deduction.
+    # Non-admin users spend one credit per launched account.
+    is_admin = bool(s.get("is_admin"))
+    balance = int(u.get("credits", DEFAULT_USER_CREDITS) or 0)
+    if not is_admin and balance < count:
+        return aiohttp.web.json_response({"ok": False, "error": f"Not enough credits. You have {balance}; need {count}.", "credits": balance}, status=402)
+    if not is_admin:
+        u["credits"] = balance - count
     u.setdefault("guilds", []).append({
         "guild_id": guild_id,
         "clan_id": guild_id,
@@ -4136,7 +4142,7 @@ def _parse_vplink_response(raw):
         if status not in ("", "success", "ok", "true", "1"):
             return "", str(payload.get("message") or payload.get("error") or "VPlink API reported failure")[:200]
         raw = payload.get("shortenedUrl") or payload.get("short_url") or payload.get("url") or payload.get("shortened_url") or ""
-    match = re.search(r"https?://vplink\\.in/[A-Za-z0-9_-]+", str(raw or ""), re.I)
+    match = re.search(r"https?://vplink\.in/[A-Za-z0-9_-]+", str(raw or ""), re.I)
     if not match:
         return "", "VPlink did not return a short URL. Response: " + str(raw or "")[:160]
     short_url = match.group(0).rstrip(".,;)")
