@@ -3331,7 +3331,7 @@ async def api_start_guild(request):
     })
     save_users(users)
     asyncio.create_task(create_four_accounts(region, guild_id, count, "DIABLO", owner_username=s["username"]))
-    return aiohttp.web.json_response({"ok": True})
+    return aiohttp.web.json_response({"ok": True, "credits_left": int(u.get("credits", 999999 if is_admin else DEFAULT_USER_CREDITS) or 0)})
 
 
 def _user_owns_team(session: dict, team: dict) -> bool:
