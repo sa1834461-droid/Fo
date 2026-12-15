@@ -4128,11 +4128,12 @@ def _parse_vplink_response(raw):
         if status not in ("", "success", "ok", "true", "1"):
             return "", str(payload.get("message") or payload.get("error") or "VPlink API reported failure")[:200]
         raw = payload.get("shortenedUrl") or payload.get("short_url") or payload.get("url") or payload.get("shortened_url") or ""
-    short_url = str(raw or "").strip()
-    if not re.match(r"^https?://", short_url, re.I):
-        return "", "VPlink response did not contain a valid short URL"
-    if "vplink.in/" not in short_url.lower():
-        return "", "VPlink returned an unexpected domain"
+    match = re.search(r"https?://vplink\\.in/[A-Za-z0-9_-]+", str(raw or ""), re.I)
+    if not match:
+        return "", "VPlink did not return a short URL. Response: " + str(raw or "")[:160]
+    short_url = match.group(0).rstrip(".,;)")
+    if short_url.lower().rstrip("/").endswith("/st"):
+        return "", "VPlink returned its API endpoint instead of a short link"
     return short_url, ""
 
 async def _vplink_shorten(session, destination, api_token):
