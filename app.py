@@ -2734,6 +2734,14 @@ async def serve_dashboard(request):
     return aiohttp.web.Response(text="<h1>DIABLO GLORY DASHBOARD</h1><p>dashboard.html not found</p>", content_type="text/html")
 
 
+async def serve_pwa_worker(request):
+    path = os.path.join(ASSETS_DIR, "sw.js")
+    if not os.path.exists(path):
+        return aiohttp.web.Response(text="Service worker not found", status=404)
+    with open(path, "r", encoding="utf-8") as f:
+        return aiohttp.web.Response(text=f.read(), content_type="application/javascript",
+                                    headers={"Cache-Control": "no-cache"})
+
 async def serve_login(request):
     path = os.path.join(TEMPLATES_DIR, "login.html")
     if os.path.exists(path):
@@ -4751,6 +4759,7 @@ def create_web_app() -> aiohttp.web.Application:
     # Route mappings
     app.router.add_get("/", serve_login)
     app.router.add_get("/login", serve_login)
+    app.router.add_get("/sw.js", serve_pwa_worker)
     app.router.add_get("/dashboard", serve_dashboard)
     app.router.add_get("/index", serve_index)
     app.router.add_get("/admin-panel", serve_admin)
