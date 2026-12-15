@@ -1,0 +1,54 @@
+{
+  "8568804589": {
+    "unique_device_id": "Google|7050737a-47dd-4f99-8ecd-20342c459563",
+    "brand": "Xiaomi",
+    "model": "2201122G",
+    "gpu_renderer": "Adreno (TM) 730",
+    "system_software": "Android OS 13 / API-33",
+    "screen_width": 2400,
+    "screen_height": 1080,
+    "screen_dpi": "400",
+    "memory": 6144,
+    "processor_details": "ARM64 FP ASIMD AES | 3000 | 8",
+    "client_ip": "103.4.196.131"
+  },
+  "8568804728": {
+    "unique_device_id": "Google|4cf0a496-2f87-4bdb-80c1-c0cbfc941621",
+    "brand": "Poco",
+    "model": "M2102J20SG",
+    "gpu_renderer": "Adreno (TM) 660",
+    "system_software": "Android OS 13 / API-33",
+    "screen_width": 2400,
+    "screen_height": 1080,
+    "screen_dpi": "395",
+    "memory": 5602,
+    "processor_details": "ARM64 FP ASIMD AES | 2960 | 8",
+    "client_ip": "103.13.144.187"
+  },
+  "8568804587": {
+    "unique_device_id": "Google|fa1a32fa-39a1-46cf-ace3-126031d905ed",
+    "brand": "Samsung",
+    "model": "SM-G998B",
+    "gpu_renderer": "Adreno (TM) 660",
+    "system_software": "Android OS 12 / API-31",
+    "screen_width": 2400,
+    "screen_height": 1080,
+    "screen_dpi": "400",
+    "memory": 5602,
+    "processor_details": "ARM64 FP ASIMD AES | 2840 | 8",
+    "client_ip": "110.233.58.237"
+  },
+  "8568804581": {
+    "unique_device_id": "Google|6b8380e5-4795-458e-81e5-d8cc086690f7",
+    "brand": "Realme",
+    "model": "RMX3700",
+    "gpu_renderer": "Mali-G710",
+    "system_software": "Android OS 14 / API-34",
+    "screen_width": 2412,
+    "screen_height": 1080,
+    "screen_dpi": "394",
+    "memory": 5800,
+    "processor_details": "ARM64 FP ASIMD AES | 2850 | 8",
+    "client_ip": "202.134.127.143"
+  }
+}
