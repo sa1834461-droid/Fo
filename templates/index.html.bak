@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080D0B">
+<title>PIYASH VAI — Live Bot Console</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<link rel="stylesheet" href="/assets/piyash-ui.css">
+<style>
+  .console-wrap { position: relative; z-index: 1; max-width: 1380px; margin: 0 auto; padding: 20px; }
+  .console-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 14px; padding: 16px 20px; margin-bottom: 18px;
+  }
+  .split-grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 16px; margin-bottom: 18px; }
+  .log-box {
+    font-family: var(--font-mono); font-size: 12px; height: 320px; overflow-y: auto;
+    background: rgba(8, 13, 11, 0.88); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+  }
+  @media (max-width: 960px) { .split-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="console-wrap">
+  <header class="pv-card console-head">
+    <div style="display:flex;align-items:center;gap:12px">
+      <img src="/assets/piyash-mark.svg" alt="PIYASH VAI" style="width:42px;height:42px;border-radius:12px;border:1px solid var(--border-strong)">
+      <div>
+        <div style="font-family:var(--font-display);font-size:17px;font-weight:800">PIYASH VAI · LIVE CONSOLE</div>
+        <div style="font-size:11px;color:var(--green);font-weight:700;letter-spacing:1.2px">FREE FIRE GLORY SYSTEM</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <a class="pv-btn pv-btn-sm" href="/dashboard"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+      <button class="pv-btn pv-btn-sm pv-btn-warn" id="pause-all"><i class="fa-solid fa-pause"></i> Pause/Resume All</button>
+      <button class="pv-btn pv-btn-sm pv-btn-primary" id="add-account"><i class="fa-solid fa-plus"></i> Add Bot</button>
+      <button class="pv-btn pv-btn-sm" id="refresh"><i class="fa-solid fa-rotate"></i> <span id="refresh-label">Sync</span></button>
+    </div>
+  </header>
+
+  <section class="pv-stats-grid">
+    <div class="pv-card pv-stat-card pv-card-float"><div class="pv-stat-label"><span>Accounts</span><i class="fa-solid fa-users" style="color:var(--green)"></i></div><div class="pv-stat-value" id="s-accounts">0</div><div class="pv-stat-sub" id="s-online-hint">0 online</div></div>
+    <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Completed Matches</span><i class="fa-solid fa-flag-checkered" style="color:var(--green)"></i></div><div class="pv-stat-value" id="s-matches">0</div><div class="pv-stat-sub" id="s-started-hint">0 started</div></div>
+    <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Active Matches</span><i class="fa-solid fa-crosshairs" style="color:var(--green)"></i></div><div class="pv-stat-value" id="s-active">0</div><div class="pv-stat-sub">Live BR sessions</div></div>
+    <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Total EXP</span><i class="fa-solid fa-bolt" style="color:var(--green)"></i></div><div class="pv-stat-value" id="s-exp">0</div><div class="pv-stat-sub" id="s-rate">0 / hr</div></div>
+  </section>
+
+  <section class="split-grid">
+    <div class="pv-card" style="padding:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <h2 style="font-size:15.5px;font-weight:700">Live Bot Accounts</h2>
+        <input class="pv-input" id="search" type="search" placeholder="Search UID or nickname..." style="width:210px;padding:7px 11px;font-size:12.5px">
+      </div>
+      <div class="pv-table-wrap">
+        <table class="pv-table">
+          <thead><tr><th>Bot</th><th>UID</th><th>Region</th><th>Status</th><th>Matches</th><th>Actions</th></tr></thead>
+          <tbody id="accounts"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pv-card" style="padding:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px">
+        <h2 style="font-size:15.5px;font-weight:700">Runtime Logs</h2>
+        <div style="display:flex;gap:8px">
+          <input class="pv-input" id="log-search" type="search" placeholder="Filter logs..." style="width:140px;padding:6px 10px;font-size:12px">
+          <button class="pv-btn pv-btn-sm pv-btn-danger" id="clear-logs">Clear</button>
+        </div>
+      </div>
+      <div class="log-box" id="logs"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Add Bot Modal -->
+<div class="pv-modal-backdrop" id="overlay">
+  <div class="pv-card pv-modal" style="max-width:420px">
+    <h3 style="font-size:16px;font-weight:700;margin-bottom:14px">Add Guest Bot Account</h3>
+    <form id="account-form" style="display:flex;flex-direction:column;gap:12px">
+      <input class="pv-input" id="uid" placeholder="Guest UID" required>
+      <input class="pv-input" id="password" type="password" placeholder="Guest Password" required>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="pv-btn" id="cancel">Cancel</button>
+        <button type="submit" class="pv-btn pv-btn-primary">Start Worker</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/assets/piyash-fx.js"></script>
+<script>
+(function () {
+  let lastData = null;
+
+  async function api(url, opts) {
+    const r = await fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}));
+    if (r.status === 401) { location.href = "/login"; throw new Error("Unauthorized"); }
+    return r.json();
+  }
+
+  function render() {
+    if (!lastData) return;
+    document.getElementById("s-accounts").textContent = lastData.total_accounts || 0;
+    document.getElementById("s-online-hint").textContent = (lastData.total_online || 0) + " online";
+    document.getElementById("s-matches").textContent = lastData.total_matches || 0;
+    document.getElementById("s-started-hint").textContent = (lastData.total_matches_started || 0) + " started";
+    document.getElementById("s-active").textContent = lastData.total_active_matches || 0;
+    document.getElementById("s-exp").textContent = Number(lastData.total_gained_exp || 0).toLocaleString();
+    document.getElementById("s-rate").textContent = (lastData.exp_per_hour || 0) + " EXP/hr";
+
+    const q = (document.getElementById("search").value || "").toLowerCase();
+    const accs = (lastData.accounts || []).filter(a => !q || (a.nickname + " " + a.uid).toLowerCase().includes(q));
+    document.getElementById("accounts").innerHTML = accs.map(a => `
+      <tr>
+        <td style="font-weight:600">${pvEscape(a.nickname)}</td>
+        <td style="font-family:var(--font-mono)">${pvEscape(a.uid)}</td>
+        <td>${pvEscape(a.region)}</td>
+        <td><span class="pv-badge ${a.is_paused ? "pv-badge-warn" : "pv-badge-green"}">${pvEscape(a.status)}</span></td>
+        <td style="font-family:var(--font-mono)">${a.matches || 0}</td>
+        <td style="display:flex;gap:6px">
+          <button class="pv-btn pv-btn-sm" onclick="window._cPause('${pvEscape(a.auth_uid || a.uid)}')"><i class="fa-solid ${a.is_paused ? "fa-play" : "fa-pause"}"></i></button>
+          <button class="pv-btn pv-btn-sm" onclick="window._cRefresh('${pvEscape(a.uid)}')"><i class="fa-solid fa-rotate"></i></button>
+          <button class="pv-btn pv-btn-sm pv-btn-danger" onclick="window._cDel('${pvEscape(a.uid)}','${pvEscape(a.auth_uid || "")}')"><i class="fa-solid fa-trash"></i></button>
+        </td>
+      </tr>`).join("") || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No active bots</td></tr>';
+
+    const lq = (document.getElementById("log-search").value || "").toLowerCase();
+    const logs = (lastData.logs || []).filter(l => !lq || String(l.message).toLowerCase().includes(lq)).slice(-100).reverse();
+    document.getElementById("logs").innerHTML = logs.map(l =>
+      `<div><span style="color:var(--muted)">[${pvEscape(l.time)}]</span> <span style="color:${l.level === "error" ? "var(--danger)" : "var(--green)"}">${pvEscape(l.message)}</span></div>`
+    ).join("") || '<div style="color:var(--muted)">No log output</div>';
+  }
+
+  async function load() {
+    try {
+      lastData = await api("/api/stats");
+      render();
+    } catch (e) {}
+  }
+
+  window._cPause = async (uid) => { await api("/api/account/pause", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) }); load(); };
+  window._cRefresh = async (uid) => { await api("/api/account/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) }); pvToast("Refresh queued"); };
+  window._cDel = async (uid, auth_uid) => {
+    const r = await api("/api/account/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid, auth_uid }) });
+    if (r.error) pvToast(r.error, "err");
+    load();
+  };
+
+  document.getElementById("pause-all").addEventListener("click", async () => {
+    const r = await api("/api/account/pause_all", { method: "POST" });
+    pvToast(r.error || (r.all_paused ? "All bots paused" : "All bots resumed"), r.error ? "err" : "");
+    load();
+  });
+  document.getElementById("clear-logs").addEventListener("click", async () => {
+    const r = await api("/api/logs/clear", { method: "POST" });
+    if (r.error) pvToast(r.error, "err");
+    load();
+  });
+  document.getElementById("refresh").addEventListener("click", load);
+  document.getElementById("search").addEventListener("input", render);
+  document.getElementById("log-search").addEventListener("input", render);
+
+  const overlay = document.getElementById("overlay");
+  document.getElementById("add-account").addEventListener("click", () => overlay.classList.add("open"));
+  document.getElementById("cancel").addEventListener("click", () => overlay.classList.remove("open"));
+  document.getElementById("account-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/account/add", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: document.getElementById("uid").value.trim(), password: document.getElementById("password").value.trim() })
+    });
+    if (r.error) pvToast(r.error, "err");
+    else { pvToast("Bot worker started"); overlay.classList.remove("open"); e.target.reset(); load(); }
+  });
+
+  load();
+  setInterval(load, 4000);
+})();
+</script>
+</body>
+</html>

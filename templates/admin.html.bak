@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080D0B">
+<title>PIYASH VAI — Admin Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<link rel="stylesheet" href="/assets/piyash-ui.css">
+<style>
+  .adm-gate {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    position: relative;
+    z-index: 2;
+  }
+  .adm-gate-card { width: min(100%, 400px); padding: 30px 26px; }
+  .adm-pane { display: none; }
+  .adm-pane.active { display: block; animation: pvFadeSlide 0.24s ease both; }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+  .lbl { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); margin-bottom: 5px; }
+  .bulk-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+</style>
+</head>
+<body>
+
+<!-- Admin Login Gate -->
+<div class="adm-gate" id="login-screen">
+  <section class="pv-card adm-gate-card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px">
+      <img src="/assets/piyash-mark.svg" alt="PIYASH VAI" style="width:46px;height:46px;border-radius:12px;border:1px solid var(--border-strong)">
+      <div>
+        <div style="font-family:var(--font-display);font-size:18px;font-weight:800">PIYASH VAI ADMIN</div>
+        <div style="font-size:10.5px;font-weight:700;color:var(--green);letter-spacing:1.3px">PRIVILEGED CONTROL GATE</div>
+      </div>
+    </div>
+    <form id="admin-login-form" style="display:flex;flex-direction:column;gap:14px">
+      <div>
+        <label class="lbl" for="admin-user">Admin Username</label>
+        <input class="pv-input" id="admin-user" type="text" placeholder="@FFHSELL" autocomplete="username" required>
+      </div>
+      <div>
+        <label class="lbl" for="pw">Admin Password</label>
+        <div style="position:relative">
+          <input class="pv-input" id="pw" type="password" placeholder="Enter admin password" autocomplete="current-password" style="padding-right:42px" required>
+          <button type="button" id="pw-toggle" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;padding:6px" aria-label="Toggle password visibility"><i class="fa-solid fa-eye"></i></button>
+        </div>
+      </div>
+      <div id="lg-err" style="min-height:18px;font-size:12.5px;color:var(--danger);font-weight:600;text-align:center"></div>
+      <button type="submit" class="pv-btn pv-btn-primary" id="admin-login-btn" style="height:46px"><i class="fa-solid fa-shield-halved"></i> AUTHENTICATE</button>
+    </form>
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:12px;color:var(--muted)">
+      <a href="/login" style="color:var(--muted);text-decoration:none">&larr; User Login</a>
+      <a href="https://t.me/ONLY_PIYASH_VAI" target="_blank" rel="noopener noreferrer" style="color:var(--green);text-decoration:none">@ONLY_PIYASH_VAI</a>
+    </div>
+  </section>
+</div>
+
+<!-- Admin Workspace -->
+<div class="pv-sidebar-backdrop" id="adm-backdrop"></div>
+<div class="pv-shell" id="admin-content" style="display:none">
+  <aside class="pv-sidebar" id="adm-sidebar">
+    <div class="pv-brand">
+      <img src="/assets/piyash-mark.svg" alt="PIYASH VAI">
+      <div>
+        <div class="pv-brand-title">PIYASH VAI</div>
+        <div class="pv-brand-sub">ADMIN CONSOLE</div>
+      </div>
+    </div>
+    <nav class="pv-nav" aria-label="Admin navigation">
+      <button class="pv-nav-btn active" data-tab="overview"><i class="fa-solid fa-chart-line"></i><span>Overview &amp; Bulk</span></button>
+      <button class="pv-nav-btn" data-tab="users"><i class="fa-solid fa-users"></i><span>User Management</span></button>
+      <button class="pv-nav-btn" data-tab="squads"><i class="fa-solid fa-robot"></i><span>Squads &amp; Bots</span></button>
+      <button class="pv-nav-btn" data-tab="license"><i class="fa-solid fa-certificate"></i><span>License System</span></button>
+      <button class="pv-nav-btn" data-tab="notices"><i class="fa-solid fa-bullhorn"></i><span>Notices &amp; Coupons</span></button>
+      <button class="pv-nav-btn" data-tab="engine"><i class="fa-solid fa-sliders"></i><span>Engine Config</span></button>
+      <button class="pv-nav-btn" data-tab="logs"><i class="fa-solid fa-terminal"></i><span>Logs &amp; History</span></button>
+      <button class="pv-nav-btn" data-tab="security"><i class="fa-solid fa-shield-halved"></i><span>Security Posture</span></button>
+      <a class="pv-nav-btn" href="/dashboard"><i class="fa-solid fa-gauge"></i><span>User Dashboard</span></a>
+    </nav>
+    <div style="padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px">
+      <div class="pv-badge pv-badge-green" style="justify-content:center"><span class="pv-dot"></span><span id="adm-badge">@FFHSELL</span></div>
+      <button class="pv-btn pv-btn-danger pv-btn-sm" id="adm-logout"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</button>
+    </div>
+  </aside>
+
+  <div class="pv-main">
+    <header class="pv-topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="pv-btn pv-btn-sm pv-mobile-toggle" id="adm-menu-btn"><i class="fa-solid fa-bars"></i></button>
+        <div>
+          <div style="font-weight:700;font-size:15px" id="adm-title">Overview &amp; Bulk Operations</div>
+          <div style="font-size:11.5px;color:var(--muted)">Role-verified administrative control</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input class="pv-input" id="admin-search" type="search" placeholder="Filter tables..." style="width:190px;padding:7px 11px;font-size:12.5px">
+        <button class="pv-btn pv-btn-sm" id="refresh-admin"><i class="fa-solid fa-rotate"></i> Refresh</button>
+      </div>
+    </header>
+
+    <main class="pv-content">
+      <!-- OVERVIEW -->
+      <section class="adm-pane active" id="tab-overview">
+        <div class="pv-stats-grid">
+          <div class="pv-card pv-stat-card pv-card-float"><div class="pv-stat-label"><span>Users</span><i class="fa-solid fa-users" style="color:var(--green)"></i></div><div class="pv-stat-value" id="st-users">0</div></div>
+          <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Online / Total Bots</span><i class="fa-solid fa-robot" style="color:var(--green)"></i></div><div class="pv-stat-value" id="st-bots">0</div></div>
+          <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Matches</span><i class="fa-solid fa-crosshairs" style="color:var(--green)"></i></div><div class="pv-stat-value" id="st-matches">0</div></div>
+          <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Weekly Glory</span><i class="fa-solid fa-trophy" style="color:var(--green)"></i></div><div class="pv-stat-value" id="st-glory">0</div></div>
+          <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Coupons</span><i class="fa-solid fa-ticket" style="color:var(--green)"></i></div><div class="pv-stat-value" id="st-coupons">0</div></div>
+        </div>
+        <div class="pv-card" style="padding:22px">
+          <h2 style="font-size:16px;font-weight:700">Bulk Fleet Operations</h2>
+          <p style="font-size:12.5px;color:var(--muted)">Execute authenticated system-wide actions across all active squads and bots.</p>
+          <div class="bulk-bar">
+            <button class="pv-btn pv-btn-primary" onclick="window._bulk('sync_guilds')"><i class="fa-solid fa-arrows-rotate"></i> Sync All Guilds</button>
+            <button class="pv-btn pv-btn-warn" onclick="window._bulk('pause_all')"><i class="fa-solid fa-pause"></i> Pause All Bots</button>
+            <button class="pv-btn" onclick="window._bulk('resume_all')"><i class="fa-solid fa-play"></i> Resume All Bots</button>
+            <button class="pv-btn" onclick="window._bulk('restart_all')"><i class="fa-solid fa-rotate"></i> Restart All Squads</button>
+            <button class="pv-btn pv-btn-danger" onclick="window._bulk('clear_logs')"><i class="fa-solid fa-broom"></i> Clear Logs</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- USERS -->
+      <section class="adm-pane" id="tab-users">
+        <div class="pv-card" style="padding:22px;margin-bottom:16px">
+          <h2 style="font-size:16px;font-weight:700;margin-bottom:12px">Create User</h2>
+          <form id="create-user-form" class="form-row">
+            <div><label class="lbl">Username</label><input class="pv-input" id="nu-name" placeholder="username" required></div>
+            <div><label class="lbl">Password</label><input class="pv-input" id="nu-pass" type="password" placeholder="min 4 chars" required></div>
+            <div><label class="lbl">Credits</label><input class="pv-input" id="nu-credits" type="number" value="0" min="0"></div>
+            <button type="submit" class="pv-btn pv-btn-primary" style="height:43px">Create User</button>
+          </form>
+        </div>
+        <div class="pv-card" style="padding:22px">
+          <h2 style="font-size:16px;font-weight:700;margin-bottom:12px">Registered Users</h2>
+          <div class="pv-table-wrap">
+            <table class="pv-table">
+              <thead><tr><th>Username</th><th>Guild Launches</th><th>Created</th><th>Actions</th></tr></thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SQUADS -->
+      <section class="adm-pane" id="tab-squads">
+        <div class="pv-card" style="padding:22px">
+          <h2 style="font-size:16px;font-weight:700;margin-bottom:14px">All Active Squads <span class="pv-badge pv-badge-green" id="adm-sq-cnt">0</span></h2>
+          <div class="pv-table-wrap">
+            <table class="pv-table">
+              <thead><tr><th>Group</th><th>Guild ID</th><th>Owner</th><th>Region</th><th>Bots</th><th>Weekly Glory</th><th>Actions</th></tr></thead>
+              <tbody id="squads-box"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- LICENSE SYSTEM -->
+      <section class="adm-pane" id="tab-license">
+        <div class="pv-stats-grid" id="lic-summary-grid">
+          <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>License Status</span><i class="fa-solid fa-certificate" style="color:var(--green)"></i></div><div class="pv-stat-value" id="lic-status" style="font-size:20px">-</div><div class="pv-stat-sub" id="lic-mode">-</div></div>
+          <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Remaining</span><i class="fa-solid fa-hourglass-half" style="color:var(--green)"></i></div><div class="pv-stat-value" id="lic-days">-</div><div class="pv-stat-sub" id="lic-exp">-</div></div>
+          <div class="pv-card pv-stat-card"><div class="pv-stat-label"><span>Installation ID</span><i class="fa-solid fa-fingerprint" style="color:var(--green)"></i></div><div class="pv-stat-value" id="lic-inst" style="font-size:17px">-</div><div class="pv-stat-sub">Local Server Verification</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px">
+          <div class="pv-card" style="padding:20px">
+            <h3 style="font-size:15px;font-weight:700;margin-bottom:12px">Generate Signed License Key</h3>
+            <form id="lic-gen-form" style="display:flex;flex-direction:column;gap:10px">
+              <div class="form-row">
+                <div><label class="lbl">Validity (Days)</label><input class="pv-input" id="lic-days-in" type="number" value="30" min="1" max="3650"></div>
+                <div><label class="lbl">Max Activations</label><input class="pv-input" id="lic-max-in" type="number" value="1" min="1" max="100"></div>
+              </div>
+              <div><label class="lbl">Note (optional)</label><input class="pv-input" id="lic-note-in" placeholder="Customer or deployment label"></div>
+              <button type="submit" class="pv-btn pv-btn-primary">Generate License Key</button>
+              <div id="lic-gen-out" style="font-family:var(--font-mono);font-size:12px;word-break:break-all;color:var(--green)"></div>
+            </form>
+          </div>
+          <div class="pv-card" style="padding:20px">
+            <h3 style="font-size:15px;font-weight:700;margin-bottom:12px">Activate License Key</h3>
+            <form id="lic-act-form" style="display:flex;flex-direction:column;gap:10px">
+              <div><label class="lbl">Signed License Key</label><input class="pv-input" id="lic-key-in" placeholder="PIYASH-LIC-..." required></div>
+              <button type="submit" class="pv-btn pv-btn-primary">Activate on This Server</button>
+              <div style="font-size:12px;color:var(--muted)">Note: No external licensing server is configured; all HMAC-SHA256 signatures and activations are verified locally on this server.</div>
+            </form>
+          </div>
+        </div>
+        <div class="pv-card" style="padding:20px;margin-bottom:16px">
+          <h3 style="font-size:15px;font-weight:700;margin-bottom:12px">Issued Licenses</h3>
+          <div class="pv-table-wrap">
+            <table class="pv-table">
+              <thead><tr><th>Key ID</th><th>Expires</th><th>Activations</th><th>Status</th><th>Note</th><th>Actions</th></tr></thead>
+              <tbody id="lic-list-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="pv-card" style="padding:20px">
+          <h3 style="font-size:15px;font-weight:700;margin-bottom:12px">License Audit Log</h3>
+          <div class="pv-table-wrap">
+            <table class="pv-table">
+              <thead><tr><th>Time (UTC)</th><th>Event</th><th>Key ID</th><th>Result</th><th>Detail</th></tr></thead>
+              <tbody id="lic-audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- NOTICES & COUPONS -->
+      <section class="adm-pane" id="tab-notices">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+          <div class="pv-card" style="padding:20px">
+            <h3 style="font-size:15px;font-weight:700;margin-bottom:12px">Publish Notice</h3>
+            <form id="notice-form" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">
+              <input class="pv-input" id="nt-title" placeholder="Notice title" required>
+              <textarea class="pv-textarea" id="nt-msg" rows="3" placeholder="Announcement message..." required></textarea>
+              <button type="submit" class="pv-btn pv-btn-primary">Publish Notice</button>
+            </form>
+            <div id="notices-box" style="display:flex;flex-direction:column;gap:8px"></div>
+          </div>
+          <div class="pv-card" style="padding:20px">
+            <h3 style="font-size:15px;font-weight:700;margin-bottom:12px">Coupons</h3>
+            <form id="coupon-form" class="form-row" style="margin-bottom:14px">
+              <div><label class="lbl">Credits</label><input class="pv-input" id="cp-credits" type="number" value="100" min="1"></div>
+              <div><label class="lbl">Count</label><input class="pv-input" id="cp-count" type="number" value="1" min="1" max="20"></div>
+              <button type="submit" class="pv-btn pv-btn-primary" style="height:43px">Create</button>
+            </form>
+            <div id="coupons-box" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ENGINE CONFIG -->
+      <section class="adm-pane" id="tab-engine">
+        <div class="pv-card" style="padding:22px;max-width:680px">
+          <h2 style="font-size:16px;font-weight:700;margin-bottom:14px">Bot Engine Parameters</h2>
+          <form id="engine-form" class="form-row">
+            <div><label class="lbl">Max Concurrent Matches</label><input class="pv-input" id="eng-conc" type="number" min="0"></div>
+            <div><label class="lbl">Match Idle Timeout (s)</label><input class="pv-input" id="eng-idle" type="number" step="0.5" min="8"></div>
+            <div><label class="lbl">Match Search Timeout (s)</label><input class="pv-input" id="eng-search" type="number" step="0.5" min="15"></div>
+            <div><label class="lbl">Token Cache TTL (s)</label><input class="pv-input" id="eng-ttl" type="number" min="300"></div>
+            <button type="submit" class="pv-btn pv-btn-primary" style="height:43px">Save Settings</button>
+          </form>
+          <div id="eng-msg" style="margin-top:10px;font-size:13px;color:var(--green)"></div>
+        </div>
+      </section>
+
+      <!-- LOGS & HISTORY -->
+      <section class="adm-pane" id="tab-logs">
+        <div class="pv-card" style="padding:20px;margin-bottom:16px">
+          <h3 style="font-size:15px;font-weight:700;margin-bottom:10px">Recent System Logs</h3>
+          <div id="adm-logs-box" style="font-family:var(--font-mono);font-size:12px;max-height:280px;overflow-y:auto;background:rgba(8,13,11,0.85);padding:12px;border-radius:10px;border:1px solid var(--border)"></div>
+        </div>
+        <div class="pv-card" style="padding:20px">
+          <h3 style="font-size:15px;font-weight:700;margin-bottom:10px">Global Launch History</h3>
+          <div class="pv-table-wrap">
+            <table class="pv-table">
+              <thead><tr><th>User</th><th>Guild ID</th><th>Region</th><th>Count</th><th>Time</th></tr></thead>
+              <tbody id="adm-hist-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECURITY POSTURE -->
+      <section class="adm-pane" id="tab-security">
+        <div class="pv-card" style="padding:22px;max-width:760px">
+          <h2 style="font-size:16px;font-weight:700;margin-bottom:14px"><i class="fa-solid fa-shield-halved" style="color:var(--green);margin-right:8px"></i>Runtime Security Posture</h2>
+          <div id="sec-posture-box" style="display:flex;flex-direction:column;gap:10px;font-size:13.5px"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script src="/assets/piyash-fx.js"></script>
+<script>
+(function () {
+  const gate = document.getElementById("login-screen");
+  const workspace = document.getElementById("admin-content");
+  const pwInput = document.getElementById("pw");
+  const pwToggle = document.getElementById("pw-toggle");
+  const sidebar = document.getElementById("adm-sidebar");
+  const backdrop = document.getElementById("adm-backdrop");
+
+  pwToggle.addEventListener("click", () => {
+    const isPw = pwInput.type === "password";
+    pwInput.type = isPw ? "text" : "password";
+    pwToggle.innerHTML = isPw ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+  });
+
+  document.getElementById("adm-menu-btn").addEventListener("click", () => {
+    sidebar.classList.toggle("open");
+    backdrop.classList.toggle("open");
+  });
+  backdrop.addEventListener("click", () => {
+    sidebar.classList.remove("open");
+    backdrop.classList.remove("open");
+  });
+
+  const tabTitles = {
+    overview: "Overview & Bulk Operations",
+    users: "User Management",
+    squads: "Squads & Bots",
+    license: "Local License System",
+    notices: "Notices & Coupons",
+    engine: "Engine Configuration",
+    logs: "System Logs & History",
+    security: "Runtime Security Posture"
+  };
+
+  document.querySelectorAll(".pv-nav-btn[data-tab]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const t = btn.dataset.tab;
+      document.querySelectorAll(".pv-nav-btn[data-tab]").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".adm-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + t));
+      document.getElementById("adm-title").textContent = tabTitles[t] || "Admin";
+      sidebar.classList.remove("open");
+      backdrop.classList.remove("open");
+    });
+  });
+
+  async function api(url, opts) {
+    const res = await fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}));
+    return res.json();
+  }
+
+  async function checkSession() {
+    try {
+      const me = await api("/api/auth/me");
+      if (me.ok && me.is_admin) {
+        gate.style.display = "none";
+        workspace.style.display = "flex";
+        document.getElementById("adm-badge").textContent = me.username || "@FFHSELL";
+        loadAll();
+      }
+    } catch (e) {}
+  }
+
+  document.getElementById("admin-login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = document.getElementById("lg-err");
+    const btn = document.getElementById("admin-login-btn");
+    err.textContent = "";
+    btn.disabled = true;
+    try {
+      const r = await api("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: document.getElementById("admin-user").value, password: pwInput.value })
+      });
+      if (r.ok) {
+        gate.style.display = "none";
+        workspace.style.display = "flex";
+        loadAll();
+      } else {
+        err.textContent = r.error || "Authentication failed";
+      }
+    } catch (ex) {
+      err.textContent = "Connection error";
+    }
+    btn.disabled = false;
+  });
+
+  async function loadAll() {
+    const [st, us, sq, lic, nt, cp, eng, lg, hs, sec] = await Promise.all([
+      api("/api/admin/stats"),
+      api("/api/admin/users"),
+      api("/api/admin/squads"),
+      api("/api/admin/license"),
+      api("/api/admin/notices"),
+      api("/api/admin/coupons"),
+      api("/api/admin/settings"),
+      api("/api/admin/logs"),
+      api("/api/admin/history"),
+      api("/api/admin/security")
+    ]);
+
+    if (st.ok) {
+      document.getElementById("st-users").textContent = st.total_users || 0;
+      document.getElementById("st-bots").textContent = (st.online_bots || 0) + " / " + (st.total_bots || 0);
+      document.getElementById("st-matches").textContent = st.total_matches || 0;
+      document.getElementById("st-glory").textContent = Number(st.total_glory || 0).toLocaleString();
+      document.getElementById("st-coupons").textContent = st.total_coupons || 0;
+    }
+
+    if (us.ok) {
+      document.getElementById("users-tbody").innerHTML = (us.users || []).map(u => `
+        <tr>
+          <td style="font-family:var(--font-mono);font-weight:700">${pvEscape(u.username)}</td>
+          <td>${(u.guilds || []).length}</td>
+          <td>${u.created ? new Date(u.created * 1000).toLocaleDateString() : "-"}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="pv-btn pv-btn-sm" onclick="window._resetPw('${pvEscape(u.username)}')">Reset PW</button>
+            ${u.username !== "admin" ? `<button class="pv-btn pv-btn-sm pv-btn-danger" onclick="window._delUser('${pvEscape(u.username)}')">Delete</button>` : '<span class="pv-badge pv-badge-green">System Admin</span>'}
+          </td>
+        </tr>`).join("");
+    }
+
+    if (sq.ok) {
+      const teams = sq.teams || [];
+      document.getElementById("adm-sq-cnt").textContent = teams.length;
+      document.getElementById("squads-box").innerHTML = teams.map(t => `
+        <tr>
+          <td style="font-family:var(--font-mono)">#${pvEscape(t.group_id)}</td>
+          <td style="font-family:var(--font-mono)">${pvEscape(t.clan_id)}</td>
+          <td>${pvEscape(t.owner_username || "admin")}</td>
+          <td>${pvEscape(t.region || "BD")}</td>
+          <td>${t.alive_bots || 0}/${(t.bots_live || []).length}</td>
+          <td style="font-family:var(--font-mono);color:var(--green)">${Number((t.clan_info || {}).weekly_glory || 0).toLocaleString()}</td>
+          <td style="display:flex;gap:6px">
+            <button class="pv-btn pv-btn-sm" onclick="window._admTeam('${pvEscape(t.group_id)}','toggle_pause')">Pause/Resume</button>
+            <button class="pv-btn pv-btn-sm" onclick="window._admTeam('${pvEscape(t.group_id)}','restart')">Restart</button>
+            <button class="pv-btn pv-btn-sm pv-btn-danger" onclick="window._admDelTeam('${pvEscape(t.group_id)}')">Delete</button>
+          </td>
+        </tr>`).join("") || '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No active squads</td></tr>';
+    }
+
+    if (lic.ok) {
+      const ls = lic.status || {};
+      document.getElementById("lic-status").textContent = ls.status || "UNLICENSED";
+      document.getElementById("lic-mode").textContent = ls.mode || "-";
+      document.getElementById("lic-days").textContent = (ls.days_left || 0) + "d " + (ls.hours_left || 0) + "h";
+      document.getElementById("lic-exp").textContent = ls.expires_iso || "No expiry";
+      document.getElementById("lic-inst").textContent = ls.installation_id || "-";
+
+      document.getElementById("lic-list-tbody").innerHTML = (lic.licenses || []).map(l => `
+        <tr>
+          <td style="font-family:var(--font-mono)">${pvEscape(l.key_id)}</td>
+          <td>${pvEscape(l.expires_iso)}</td>
+          <td>${(l.activations || []).length} / ${l.max_activations}</td>
+          <td><span class="pv-badge ${l.revoked ? "pv-badge-danger" : (l.is_active_on_server ? "pv-badge-green" : "pv-badge-warn")}">${l.revoked ? "REVOKED" : (l.is_active_on_server ? "ACTIVE" : (l.is_expired ? "EXPIRED" : "ISSUED"))}</span></td>
+          <td>${pvEscape(l.note || "-")}</td>
+          <td style="display:flex;gap:6px">
+            <button class="pv-btn pv-btn-sm" onclick="window._deactLic('${pvEscape(l.key_id)}', false)">Deactivate</button>
+            <button class="pv-btn pv-btn-sm pv-btn-danger" onclick="window._deactLic('${pvEscape(l.key_id)}', true)">Revoke</button>
+          </td>
+        </tr>`).join("") || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No issued local license keys yet</td></tr>';
+
+      document.getElementById("lic-audit-tbody").innerHTML = (lic.audit || []).map(a => `
+        <tr>
+          <td style="font-family:var(--font-mono);font-size:11.5px">${pvEscape(a.iso)}</td>
+          <td>${pvEscape(a.event)}</td>
+          <td style="font-family:var(--font-mono)">${pvEscape(a.key_id)}</td>
+          <td><span class="pv-badge ${a.ok ? "pv-badge-green" : "pv-badge-danger"}">${a.ok ? "OK" : "FAIL"}</span></td>
+          <td>${pvEscape(a.detail)}</td>
+        </tr>`).join("") || '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No audit records</td></tr>';
+    }
+
+    if (nt.ok) {
+      document.getElementById("notices-box").innerHTML = (nt.notices || []).map(n => `
+        <div class="pv-card" style="padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div><div style="font-weight:700;font-size:13px">${pvEscape(n.title)}</div><div style="font-size:12px;color:var(--muted)">${pvEscape(n.message)}</div></div>
+          <button class="pv-btn pv-btn-sm pv-btn-danger" onclick="window._delNotice('${pvEscape(n.id)}')"><i class="fa-solid fa-trash"></i></button>
+        </div>`).join("") || '<div style="color:var(--muted);font-size:13px">No notices</div>';
+    }
+
+    if (cp.ok) {
+      document.getElementById("coupons-box").innerHTML = (cp.coupons || []).map(c => `
+        <div class="pv-card" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
+          <div style="font-family:var(--font-mono);font-size:12.5px">${pvEscape(c.code)} <span class="pv-badge pv-badge-green">${c.credits} cr</span></div>
+          <button class="pv-btn pv-btn-sm pv-btn-danger" onclick="window._delCoupon('${pvEscape(c.code)}')"><i class="fa-solid fa-trash"></i></button>
+        </div>`).join("") || '<div style="color:var(--muted);font-size:13px">No coupons</div>';
+    }
+
+    if (eng.ok) {
+      document.getElementById("eng-conc").value = eng.max_concurrent_matches;
+      document.getElementById("eng-idle").value = eng.match_idle_timeout;
+      document.getElementById("eng-search").value = eng.match_search_timeout;
+      document.getElementById("eng-ttl").value = eng.token_cache_ttl;
+    }
+
+    if (lg.ok) {
+      document.getElementById("adm-logs-box").innerHTML = (lg.logs || []).slice(-80).reverse().map(l =>
+        `<div><span style="color:var(--muted)">[${pvEscape(l.time)}]</span> <span style="color:${l.level === "error" ? "var(--danger)" : "var(--green)"}">${pvEscape(l.message)}</span></div>`
+      ).join("") || '<div style="color:var(--muted)">No logs recorded</div>';
+    }
+
+    if (hs.ok) {
+      document.getElementById("adm-hist-tbody").innerHTML = (hs.history || []).slice(0, 80).map(h => `
+        <tr><td>${pvEscape(h.username)}</td><td style="font-family:var(--font-mono)">${pvEscape(h.guild_id)}</td><td>${pvEscape(h.region)}</td><td>${h.count || 0}</td><td>${h.at ? new Date(h.at * 1000).toLocaleString() : "-"}</td></tr>`
+      ).join("") || '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No history</td></tr>';
+    }
+
+    if (sec.ok) {
+      const rows = [
+        ["Password Hashing", sec.password_hashing],
+        ["Login Rate Limiting", sec.rate_limiting],
+        ["CSRF Origin Validation", sec.csrf_origin_check ? "Enabled" : "Disabled"],
+        ["Security Headers", (sec.security_headers || []).join(", ")],
+        ["Active Sessions", String(sec.active_sessions || 0)],
+        ["Env ADMIN_PASSWORD", sec.env_admin_password_configured ? "Configured via environment" : "Temporary bootstrap password (set ADMIN_PASSWORD in .env)"],
+        ["License Verification Mode", sec.license_mode + " (External server: No)"]
+      ];
+      document.getElementById("sec-posture-box").innerHTML = rows.map(([k, v]) => `
+        <div style="display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap">
+          <span style="color:var(--muted)">${pvEscape(k)}</span>
+          <strong style="font-family:var(--font-mono);color:var(--green);text-align:right">${pvEscape(v)}</strong>
+        </div>`).join("");
+    }
+  }
+
+  window._bulk = async (action) => {
+    const r = await api("/api/admin/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+    pvToast(r.ok ? ("Bulk action completed: " + action) : (r.error || "Failed"), r.ok ? "" : "err");
+    loadAll();
+  };
+  window._resetPw = async (username) => {
+    const pw = prompt("Enter new password (min 4 chars) for " + username);
+    if (!pw) return;
+    const r = await api("/api/admin/user/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, action: "reset_password", password: pw }) });
+    pvToast(r.ok ? "Password reset" : (r.error || "Failed"), r.ok ? "" : "err");
+  };
+  window._delUser = async (username) => {
+    if (!confirm("Delete user " + username + "?")) return;
+    const r = await api("/api/admin/user/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, action: "delete_user" }) });
+    pvToast(r.ok ? "User deleted" : (r.error || "Failed"), r.ok ? "" : "err");
+    loadAll();
+  };
+  window._admTeam = async (group_id, action) => {
+    const r = await api("/api/team/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id, action }) });
+    pvToast(r.ok ? "Squad updated" : (r.error || "Failed"), r.ok ? "" : "err");
+    loadAll();
+  };
+  window._admDelTeam = async (group_id) => {
+    if (!confirm("Delete squad #" + group_id + "?")) return;
+    await api("/api/team/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id }) });
+    loadAll();
+  };
+  window._delNotice = async (id) => {
+    await api("/api/admin/notice/dismiss", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+    loadAll();
+  };
+  window._delCoupon = async (code) => {
+    await api("/api/admin/coupon/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+    loadAll();
+  };
+  window._deactLic = async (key_id, revoke) => {
+    const r = await api("/api/admin/license/deactivate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key_id, revoke }) });
+    pvToast(r.ok ? (revoke ? "License revoked" : "License deactivated") : (r.error || "Failed"), r.ok ? "" : "err");
+    loadAll();
+  };
+
+  document.getElementById("create-user-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/user/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "create_user",
+        username: document.getElementById("nu-name").value,
+        password: document.getElementById("nu-pass").value,
+        credits: Number(document.getElementById("nu-credits").value || 0)
+      })
+    });
+    pvToast(r.ok ? "User created" : (r.error || "Failed"), r.ok ? "" : "err");
+    if (r.ok) { e.target.reset(); loadAll(); }
+  });
+
+  document.getElementById("lic-gen-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/license/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        days: Number(document.getElementById("lic-days-in").value || 30),
+        max_activations: Number(document.getElementById("lic-max-in").value || 1),
+        note: document.getElementById("lic-note-in").value
+      })
+    });
+    if (r.ok) {
+      document.getElementById("lic-gen-out").textContent = r.key;
+      document.getElementById("lic-key-in").value = r.key;
+      pvToast("License key generated");
+      loadAll();
+    } else {
+      pvToast(r.error || "Failed", "err");
+    }
+  });
+
+  document.getElementById("lic-act-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/license/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: document.getElementById("lic-key-in").value.trim() })
+    });
+    pvToast(r.ok ? "License activated!" : (r.error || "Activation failed"), r.ok ? "" : "err");
+    loadAll();
+  });
+
+  document.getElementById("notice-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/notice/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: document.getElementById("nt-title").value, message: document.getElementById("nt-msg").value })
+    });
+    if (r.ok) { e.target.reset(); pvToast("Notice published"); loadAll(); }
+  });
+
+  document.getElementById("coupon-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/coupon/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credits: Number(document.getElementById("cp-credits").value), count: Number(document.getElementById("cp-count").value) })
+    });
+    if (r.ok) { pvToast("Created " + r.count + " coupon(s)"); loadAll(); }
+  });
+
+  document.getElementById("engine-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await api("/api/admin/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        max_concurrent_matches: Number(document.getElementById("eng-conc").value),
+        match_idle_timeout: Number(document.getElementById("eng-idle").value),
+        match_search_timeout: Number(document.getElementById("eng-search").value),
+        token_cache_ttl: Number(document.getElementById("eng-ttl").value)
+      })
+    });
+    document.getElementById("eng-msg").textContent = r.ok ? "Settings saved." : (r.error || "Error");
+    pvToast(r.ok ? "Engine settings updated" : "Error", r.ok ? "" : "err");
+  });
+
+  document.getElementById("refresh-admin").addEventListener("click", () => { loadAll(); pvToast("Admin data refreshed"); });
+  document.getElementById("adm-logout").addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    location.href = "/login";
+  });
+
+  checkSession();
+})();
+</script>
+</body>
+</html>

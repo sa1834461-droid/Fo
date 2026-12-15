@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080D0B">
+<title>PIYASH VAI — Glory Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<link rel="stylesheet" href="/assets/piyash-ui.css">
+<style>
+  .page-pane { display: none; }
+  .page-pane.active { display: block; animation: pvFadeSlide 0.25s ease both; }
+  .launch-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1.4fr 0.8fr auto;
+    gap: 12px;
+    align-items: end;
+  }
+  .field-lbl {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .progress-panel {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(8, 13, 11, 0.8);
+    border: 1px solid var(--border-strong);
+    display: none;
+  }
+  .progress-panel.show { display: block; animation: pvFadeSlide 0.2s ease both; }
+  .progress-bar-track {
+    height: 7px;
+    border-radius: 99px;
+    background: #132219;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    width: 15%;
+    background: linear-gradient(90deg, var(--green-2), var(--green));
+    border-radius: 99px;
+    transition: width 0.3s ease;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 22px 0 14px;
+  }
+  .filter-pills {
+    display: inline-flex;
+    gap: 6px;
+    background: rgba(10, 17, 13, 0.85);
+    padding: 4px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+  }
+  .filter-pill {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .filter-pill.active {
+    background: var(--green-soft);
+    color: var(--green);
+  }
+  .squad-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 16px;
+  }
+  .squad-card {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .squad-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .squad-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .squad-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .glory-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(8, 13, 11, 0.72);
+    border: 1px solid var(--border);
+  }
+  .glory-cell-lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+  .glory-cell-val { font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--green); }
+  .bot-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bot-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(8, 13, 11, 0.65);
+    border: 1px solid rgba(32, 56, 42, 0.7);
+  }
+  .bot-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .bot-sub { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .squad-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .empty-state {
+    padding: 46px 20px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .empty-state i { font-size: 32px; color: var(--green); margin-bottom: 10px; opacity: 0.75; }
+  @media (max-width: 860px) {
+    .launch-grid { grid-template-columns: 1fr 1fr; }
+    .launch-grid .pv-btn-primary { grid-column: 1 / -1; }
+    .squad-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .launch-grid { grid-template-columns: 1fr; }
+    .glory-strip { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="pv-sidebar-backdrop" id="sidebar-backdrop"></div>
+<div class="pv-shell">
+  <aside class="pv-sidebar" id="sidebar">
+    <div class="pv-brand">
+      <img src="/assets/piyash-mark.svg" alt="PIYASH VAI">
+      <div>
+        <div class="pv-brand-title">PIYASH VAI</div>
+        <div class="pv-brand-sub">FREE FIRE GLORY</div>
+      </div>
+    </div>
+    <nav class="pv-nav" aria-label="Dashboard navigation">
+      <button class="pv-nav-btn active" data-page="home"><i class="fa-solid fa-gauge-high"></i><span>Overview &amp; Squads</span></button>
+      <button class="pv-nav-btn" data-page="history"><i class="fa-solid fa-clock-rotate-left"></i><span>Activity History</span></button>
+      <button class="pv-nav-btn" data-page="account"><i class="fa-solid fa-user-gear"></i><span>Account &amp; Settings</span></button>
+      <a class="pv-nav-btn" href="/index"><i class="fa-solid fa-terminal"></i><span>Live Bot Console</span></a>
+      <a class="pv-nav-btn" id="nav-admin-link" href="/admin-panel" style="display:none"><i class="fa-solid fa-shield-halved"></i><span>Admin Panel</span></a>
+      <a class="pv-nav-btn" href="https://t.me/ONLY_PIYASH_VAI" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-telegram"></i><span>Telegram Support</span></a>
+    </nav>
+    <div style="padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px">
+      <div class="pv-badge pv-badge-green" style="justify-content:center"><span class="pv-dot"></span><span id="sidebar-user">Loading...</span></div>
+      <button class="pv-btn pv-btn-danger pv-btn-sm" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</button>
+    </div>
+  </aside>
+
+  <div class="pv-main">
+    <header class="pv-topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="pv-btn pv-btn-sm pv-mobile-toggle" id="mobile-menu-btn" aria-label="Open menu"><i class="fa-solid fa-bars"></i></button>
+        <div>
+          <div style="font-weight:700;font-size:15px" id="topbar-title">Overview &amp; Squads</div>
+          <div style="font-size:11.5px;color:var(--muted)" id="last-updated">Syncing telemetry...</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="pv-btn pv-btn-sm" id="notice-open-btn" title="Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span id="notice-count" class="pv-badge pv-badge-green" style="padding:1px 7px">0</span>
+        </button>
+        <button class="pv-btn pv-btn-sm" id="refresh-btn"><i class="fa-solid fa-rotate"></i><span>Refresh</span></button>
+      </div>
+    </header>
+
+    <main class="pv-content">
+      <!-- OVERVIEW & SQUADS -->
+      <section class="page-pane active" id="page-home">
+        <div class="pv-stats-grid">
+          <div class="pv-card pv-stat-card pv-card-float">
+            <div class="pv-stat-label"><span>Active Squads</span><i class="fa-solid fa-users" style="color:var(--green)"></i></div>
+            <div class="pv-stat-value" id="st-squads">0</div>
+            <div class="pv-stat-sub" id="st-bots-sub">0 online bots</div>
+          </div>
+          <div class="pv-card pv-stat-card">
+            <div class="pv-stat-label"><span>Weekly Glory</span><i class="fa-solid fa-trophy" style="color:var(--green)"></i></div>
+            <div class="pv-stat-value" id="st-glory">0</div>
+            <div class="pv-stat-sub" id="st-glory-gain">+0 gained</div>
+          </div>
+          <div class="pv-card pv-stat-card">
+            <div class="pv-stat-label"><span>Active Matches</span><i class="fa-solid fa-crosshairs" style="color:var(--green)"></i></div>
+            <div class="pv-stat-value" id="st-active-matches">0</div>
+            <div class="pv-stat-sub" id="st-total-matches">0 total completed</div>
+          </div>
+          <div class="pv-card pv-stat-card">
+            <div class="pv-stat-label"><span>Gained EXP</span><i class="fa-solid fa-bolt" style="color:var(--green)"></i></div>
+            <div class="pv-stat-value" id="st-exp">0</div>
+            <div class="pv-stat-sub" id="st-uptime">Uptime: 0m</div>
+          </div>
+        </div>
+
+        <div class="pv-card" style="padding:22px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+            <div>
+              <h2 style="font-size:16px;font-weight:700">Launch Glory Squad</h2>
+              <p style="font-size:12.5px;color:var(--muted)">Deploy PIYASH-prefixed guest bots into your Free Fire Guild</p>
+            </div>
+            <span class="pv-badge pv-badge-green"><i class="fa-solid fa-robot"></i> Prefix: PIYASH</span>
+          </div>
+          <form id="launch-form" class="launch-grid">
+            <div>
+              <label class="field-lbl" for="g-region">Region</label>
+              <select class="pv-select" id="g-region">
+                <option value="BD">BD (Bangladesh)</option>
+                <option value="IND">IND (India)</option>
+                <option value="PK">PK (Pakistan)</option>
+                <option value="ID">ID (Indonesia)</option>
+                <option value="VN">VN (Vietnam)</option>
+                <option value="TH">TH (Thailand)</option>
+                <option value="SG">SG (Singapore)</option>
+                <option value="ME">ME (Middle East)</option>
+                <option value="BR">BR (Brazil)</option>
+                <option value="US">US / NA</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl" for="g-clan">Guild / Clan ID</label>
+              <input class="pv-input" id="g-clan" type="text" inputmode="numeric" placeholder="e.g. 3101807266" required>
+            </div>
+            <div>
+              <label class="field-lbl" for="g-count">Bot Count</label>
+              <select class="pv-select" id="g-count">
+                <option value="4" selected>4 Bots (Full Squad)</option>
+                <option value="3">3 Bots</option>
+                <option value="2">2 Bots</option>
+                <option value="1">1 Bot</option>
+              </select>
+            </div>
+            <button type="submit" class="pv-btn pv-btn-primary" id="launch-btn" style="height:44px">
+              <i class="fa-solid fa-rocket"></i>
+              <span id="launch-text">LAUNCH SQUAD</span>
+            </button>
+          </form>
+          <div class="progress-panel" id="progress-panel">
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600">
+              <span id="progress-stage">Initializing...</span>
+              <span id="progress-pct" style="font-family:var(--font-mono);color:var(--green)">0%</span>
+            </div>
+            <div class="progress-bar-track"><div class="progress-bar-fill" id="progress-fill"></div></div>
+            <div id="progress-log" style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);max-height:80px;overflow-y:auto"></div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3 style="font-size:16px;font-weight:700">Active Squads <span class="pv-badge pv-badge-green" id="groups-count">0</span></h3>
+            <div class="filter-pills" id="sq-filters">
+              <button type="button" class="filter-pill active" data-filter="all">All</button>
+              <button type="button" class="filter-pill" data-filter="running">Running</button>
+              <button type="button" class="filter-pill" data-filter="paused">Paused</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <input class="pv-input" id="sq-search" type="search" placeholder="Search guild ID or bot..." style="width:220px;padding:8px 12px;font-size:13px">
+          </div>
+        </div>
+
+        <div id="groups-list" class="squad-grid"></div>
+      </section>
+
+      <!-- ACTIVITY HISTORY -->
+      <section class="page-pane" id="page-history">
+        <div class="pv-card" style="padding:22px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <div>
+              <h2 style="font-size:17px;font-weight:700">Launch &amp; Guild History</h2>
+              <p style="font-size:12.5px;color:var(--muted)">Recorded guild deployments for your account</p>
+            </div>
+            <button class="pv-btn pv-btn-sm" id="reload-history-btn"><i class="fa-solid fa-rotate"></i> Reload</button>
+          </div>
+          <div class="pv-table-wrap">
+            <table class="pv-table">
+              <thead><tr><th>Guild ID</th><th>Region</th><th>Bots</th><th>Current Active</th><th>Launched At</th></tr></thead>
+              <tbody id="history-list"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACCOUNT & SETTINGS -->
+      <section class="page-pane" id="page-account">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px">
+          <div class="pv-card" style="padding:22px">
+            <h2 style="font-size:16px;font-weight:700;margin-bottom:14px"><i class="fa-solid fa-id-card" style="color:var(--green);margin-right:8px"></i>Account Profile</h2>
+            <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px">
+              <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+                <span style="color:var(--muted)">Username</span>
+                <strong id="acc-username" style="font-family:var(--font-mono)">-</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+                <span style="color:var(--muted)">Role</span>
+                <span class="pv-badge pv-badge-green" id="acc-role">User</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:8px 0">
+                <span style="color:var(--muted)">License Status</span>
+                <span class="pv-badge pv-badge-green" id="acc-license">Checking...</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pv-card" style="padding:22px">
+            <h2 style="font-size:16px;font-weight:700;margin-bottom:14px"><i class="fa-solid fa-key" style="color:var(--green);margin-right:8px"></i>Change Password</h2>
+            <form id="pw-form" style="display:flex;flex-direction:column;gap:12px">
+              <input class="pv-input" id="pw-old" type="password" placeholder="Current password" required>
+              <input class="pv-input" id="pw-new" type="password" placeholder="New password (min 6 chars)" required>
+              <input class="pv-input" id="pw-confirm" type="password" placeholder="Confirm new password" required>
+              <div id="pw-msg" style="font-size:12.5px;min-height:18px"></div>
+              <button type="submit" class="pv-btn pv-btn-primary">Update Password</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Squad Credentials Modal -->
+<div class="pv-modal-backdrop" id="squad-modal">
+  <div class="pv-card pv-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h3 style="font-size:16px;font-weight:700"><i class="fa-solid fa-users-gear" style="color:var(--green);margin-right:8px"></i>Squad Bot Credentials</h3>
+      <div style="display:flex;gap:8px">
+        <button class="pv-btn pv-btn-sm pv-btn-primary" id="squad-download"><i class="fa-solid fa-download"></i> Export JSON</button>
+        <button class="pv-btn pv-btn-sm" id="squad-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <div id="squad-body"></div>
+  </div>
+</div>
+
+<!-- Notices Modal -->
+<div class="pv-modal-backdrop" id="notice-bg">
+  <div class="pv-card pv-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h3 style="font-size:16px;font-weight:700"><i class="fa-solid fa-bullhorn" style="color:var(--green);margin-right:8px"></i>System Announcements</h3>
+      <button class="pv-btn pv-btn-sm" id="notice-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="notice-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+</div>
+
+<script src="/assets/piyash-fx.js"></script>
+<script>
+(function () {
+  let currentFilter = "all";
+  let lastTeams = [];
+  let lastSquadCreds = null;
+  let progressTimer = null;
+
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("sidebar-backdrop");
+  document.getElementById("mobile-menu-btn").addEventListener("click", () => {
+    sidebar.classList.toggle("open");
+    backdrop.classList.toggle("open");
+  });
+  backdrop.addEventListener("click", () => {
+    sidebar.classList.remove("open");
+    backdrop.classList.remove("open");
+  });
+
+  // Tab navigation
+  const titles = { home: "Overview & Squads", history: "Activity History", account: "Account & Settings" };
+  document.querySelectorAll(".pv-nav-btn[data-page]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const page = btn.dataset.page;
+      document.querySelectorAll(".pv-nav-btn[data-page]").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".page-pane").forEach(p => p.classList.toggle("active", p.id === "page-" + page));
+      document.getElementById("topbar-title").textContent = titles[page] || "Dashboard";
+      sidebar.classList.remove("open");
+      backdrop.classList.remove("open");
+      if (page === "history") loadHistory();
+    });
+  });
+
+  async function api(url, opts) {
+    const res = await fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}));
+    if (res.status === 401) { location.href = "/login"; throw new Error("Unauthorized"); }
+    return res.json();
+  }
+
+  async function initAuth() {
+    try {
+      const me = await api("/api/auth/me");
+      if (!me.ok) { location.href = "/login"; return; }
+      document.getElementById("sidebar-user").textContent = me.username;
+      document.getElementById("acc-username").textContent = me.username;
+      document.getElementById("acc-role").textContent = me.is_admin ? "Administrator" : "Standard User";
+      if (me.is_admin) document.getElementById("nav-admin-link").style.display = "flex";
+    } catch (e) { location.href = "/login"; }
+  }
+
+  async function loadLicense() {
+    try {
+      const lic = await api("/api/license/status");
+      const el = document.getElementById("acc-license");
+      el.textContent = lic.ok ? (lic.status + " (" + lic.days_left + "d left)") : (lic.status || "UNLICENSED");
+      el.className = "pv-badge " + (lic.ok ? "pv-badge-green" : "pv-badge-danger");
+    } catch (e) {}
+  }
+
+  function renderTeams() {
+    const q = (document.getElementById("sq-search").value || "").trim().toLowerCase();
+    const list = document.getElementById("groups-list");
+    const filtered = lastTeams.filter(t => {
+      const pausedAll = (t.bots_live || []).length > 0 && (t.bots_live || []).every(b => b.is_paused);
+      if (currentFilter === "running" && pausedAll) return false;
+      if (currentFilter === "paused" && !pausedAll) return false;
+      if (!q) return true;
+      const hay = [t.group_id, t.clan_id, t.clan_name, ...(t.bots_live || []).map(b => b.nickname + " " + b.uid)].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    document.getElementById("groups-count").textContent = filtered.length;
+    if (!filtered.length) {
+      list.innerHTML = '<div class="pv-card empty-state" style="grid-column:1/-1"><i class="fa-solid fa-layer-group"></i><div style="font-weight:700;color:var(--text)">No squads found</div><div style="font-size:13px;margin-top:4px">Launch a new guild squad above to begin tracking glory.</div></div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(t => {
+      const ci = t.clan_info || {};
+      const bots = t.bots_live || [];
+      const pausedAll = bots.length > 0 && bots.every(b => b.is_paused);
+      return `
+        <article class="pv-card squad-card">
+          <div class="squad-head">
+            <div>
+              <div class="squad-title">${pvEscape(ci.clan_name || ("Guild " + t.clan_id))}</div>
+              <div class="squad-meta">ID: ${pvEscape(t.clan_id)} · ${pvEscape(t.region || "BD")} · Group #${pvEscape(t.group_id)}</div>
+            </div>
+            <span class="pv-badge ${pausedAll ? "pv-badge-warn" : "pv-badge-green"}">${pausedAll ? "PAUSED" : (t.alive_bots + "/" + bots.length + " LIVE")}</span>
+          </div>
+          <div class="glory-strip">
+            <div><div class="glory-cell-lbl">Weekly Glory</div><div class="glory-cell-val">${Number(ci.weekly_glory || 0).toLocaleString()}</div></div>
+            <div><div class="glory-cell-lbl">Weekly Gained</div><div class="glory-cell-val">+${Number(ci.weekly_gained || 0).toLocaleString()}</div></div>
+            <div><div class="glory-cell-lbl">Matches</div><div class="glory-cell-val">${Number(t.matches_played || 0)}</div></div>
+          </div>
+          <div class="bot-list">
+            ${bots.map(b => `
+              <div class="bot-row">
+                <div>
+                  <div class="bot-name">${pvEscape(b.nickname)}</div>
+                  <div class="bot-sub">UID ${pvEscape(b.uid)} · LV.${b.level} · EXP ${b.exp} (+${b.gained_exp})</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <span class="pv-badge ${b.is_paused ? "pv-badge-warn" : "pv-badge-green"}">${pvEscape(b.status)}</span>
+                  <button class="pv-btn pv-btn-sm" onclick="window._botPause('${pvEscape(b.auth_uid || b.uid)}')" title="Pause/Resume"><i class="fa-solid ${b.is_paused ? "fa-play" : "fa-pause"}"></i></button>
+                  <button class="pv-btn pv-btn-sm" onclick="window._botRestart('${pvEscape(b.auth_uid || b.uid)}')" title="Restart"><i class="fa-solid fa-rotate"></i></button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+          <div class="squad-actions">
+            <button class="pv-btn pv-btn-sm" onclick="window._teamAction('${pvEscape(t.group_id)}','toggle_pause')"><i class="fa-solid ${pausedAll ? "fa-play" : "fa-pause"}"></i> ${pausedAll ? "Resume" : "Pause"}</button>
+            <button class="pv-btn pv-btn-sm" onclick="window._teamAction('${pvEscape(t.group_id)}','restart')"><i class="fa-solid fa-arrows-rotate"></i> Restart</button>
+            <button class="pv-btn pv-btn-sm" onclick="window._openCreds('${pvEscape(t.group_id)}')"><i class="fa-solid fa-key"></i> Credentials</button>
+            <button class="pv-btn pv-btn-sm" onclick="window._resetBaseline('${pvEscape(t.clan_id)}','${pvEscape(t.region)}')"><i class="fa-solid fa-flag-checkered"></i> Reset Baseline</button>
+            <button class="pv-btn pv-btn-sm pv-btn-danger" onclick="window._teamDelete('${pvEscape(t.group_id)}')"><i class="fa-solid fa-trash"></i> Delete</button>
+          </div>
+        </article>`;
+    }).join("");
+  }
+
+  async function loadDashboard() {
+    try {
+      const [st, tm] = await Promise.all([api("/api/stats"), api("/api/teams")]);
+      lastTeams = tm.teams || [];
+      document.getElementById("st-squads").textContent = lastTeams.length;
+      document.getElementById("st-bots-sub").textContent = (st.total_online || 0) + " online / " + (st.total_accounts || 0) + " bots";
+      document.getElementById("st-glory").textContent = Number(st.total_glory || 0).toLocaleString();
+      document.getElementById("st-glory-gain").textContent = "+" + Number(st.real_weekly_gained || 0).toLocaleString() + " weekly gained";
+      document.getElementById("st-active-matches").textContent = st.total_active_matches || 0;
+      document.getElementById("st-total-matches").textContent = (st.total_matches || 0) + " completed";
+      document.getElementById("st-exp").textContent = Number(st.total_gained_exp || 0).toLocaleString();
+      document.getElementById("st-uptime").textContent = "Uptime: " + Math.floor((st.uptime || 0) / 60) + "m";
+      document.getElementById("last-updated").textContent = "Updated " + new Date().toLocaleTimeString();
+      renderTeams();
+    } catch (e) {}
+  }
+
+  async function pollProgress() {
+    try {
+      const p = await api("/api/progress");
+      const panel = document.getElementById("progress-panel");
+      if (p.creating) {
+        panel.classList.add("show");
+        const meta = p.create_meta || {};
+        const total = Math.max(1, Number(meta.total || 4));
+        const done = Number(meta.done || 0);
+        const pct = Math.min(98, Math.max(12, Math.round((done / total) * 100)));
+        document.getElementById("progress-stage").textContent = meta.stage_text || "Generating bots...";
+        document.getElementById("progress-pct").textContent = pct + "%";
+        document.getElementById("progress-fill").style.width = pct + "%";
+        document.getElementById("progress-log").innerHTML = (p.create_progress || []).slice(-6).map(x => "<div>" + pvEscape(x) + "</div>").join("");
+      } else {
+        if (panel.classList.contains("show")) {
+          document.getElementById("progress-pct").textContent = "100%";
+          document.getElementById("progress-fill").style.width = "100%";
+          setTimeout(() => panel.classList.remove("show"), 1800);
+          loadDashboard();
+        }
+        if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+      }
+    } catch (e) {}
+  }
+
+  document.getElementById("launch-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const btn = document.getElementById("launch-btn");
+    btn.disabled = true;
+    try {
+      const res = await api("/api/user/start_guild", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          region: document.getElementById("g-region").value,
+          clan_id: document.getElementById("g-clan").value.trim(),
+          count: Number(document.getElementById("g-count").value)
+        })
+      });
+      if (res.ok) {
+        pvToast("Squad deployment started!");
+        document.getElementById("progress-panel").classList.add("show");
+        if (!progressTimer) progressTimer = setInterval(pollProgress, 1200);
+      } else {
+        pvToast(res.error || "Failed to launch squad", "err");
+      }
+    } catch (err) {
+      pvToast("Request failed", "err");
+    }
+    btn.disabled = false;
+  });
+
+  window._botPause = async (uid) => {
+    const r = await api("/api/account/pause", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) });
+    pvToast(r.is_paused ? "Bot paused" : "Bot resumed");
+    loadDashboard();
+  };
+  window._botRestart = async (uid) => {
+    const r = await api("/api/account/restart", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) });
+    pvToast(r.ok ? "Bot restarted" : (r.error || "Failed"), r.ok ? "" : "err");
+    loadDashboard();
+  };
+  window._teamAction = async (group_id, action) => {
+    const r = await api("/api/team/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id, action }) });
+    pvToast(r.ok ? ("Action '" + action + "' applied") : (r.error || "Failed"), r.ok ? "" : "err");
+    loadDashboard();
+  };
+  window._teamDelete = async (group_id) => {
+    if (!confirm("Delete squad #" + group_id + " and stop its bots?")) return;
+    const r = await api("/api/team/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group_id }) });
+    pvToast(r.ok ? "Squad deleted" : (r.error || "Failed"), r.ok ? "" : "err");
+    loadDashboard();
+  };
+  window._resetBaseline = async (clan_id, region) => {
+    const r = await api("/api/clan/reset_baseline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clan_id, region }) });
+    pvToast(r.sync_ok ? "Guild baseline reset" : "Baseline updated");
+    loadDashboard();
+  };
+  window._openCreds = async (group_id) => {
+    const r = await api("/api/user/squad_info?group_id=" + encodeURIComponent(group_id));
+    lastSquadCreds = r;
+    const body = document.getElementById("squad-body");
+    body.innerHTML = (r.bots || []).map(b => `
+      <div class="bot-row" style="margin-bottom:8px;flex-direction:column;align-items:flex-start">
+        <div class="bot-name">${pvEscape(b.nickname)} (${pvEscape(b.region)})</div>
+        <div class="bot-sub">UID: ${pvEscape(b.account_id)} · Auth UID: ${pvEscape(b.auth_uid)} · Pass: ${pvEscape(b.password)}</div>
+      </div>`).join("") || '<div style="color:var(--muted)">No credentials available.</div>';
+    document.getElementById("squad-modal").classList.add("open");
+  };
+
+  document.getElementById("squad-close").addEventListener("click", () => document.getElementById("squad-modal").classList.remove("open"));
+  document.getElementById("squad-download").addEventListener("click", () => {
+    if (!lastSquadCreds) return;
+    const blob = new Blob([JSON.stringify(lastSquadCreds, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "piyash_squad_" + (lastSquadCreds.group_id || "export") + ".json";
+    a.click();
+  });
+
+  async function loadNotices() {
+    try {
+      const r = await api("/api/notices");
+      const list = r.notices || [];
+      document.getElementById("notice-count").textContent = list.length;
+      document.getElementById("notice-list").innerHTML = list.length
+        ? list.map(n => `<div class="pv-card" style="padding:14px"><div style="font-weight:700;color:var(--green)">${pvEscape(n.title)}</div><div style="font-size:13px;margin-top:4px">${pvEscape(n.message)}</div></div>`).join("")
+        : '<div style="color:var(--muted)">No active announcements.</div>';
+    } catch (e) {}
+  }
+  document.getElementById("notice-open-btn").addEventListener("click", () => document.getElementById("notice-bg").classList.add("open"));
+  document.getElementById("notice-close").addEventListener("click", () => document.getElementById("notice-bg").classList.remove("open"));
+
+  async function loadHistory() {
+    try {
+      const r = await api("/api/user/history");
+      const rows = r.history || [];
+      document.getElementById("history-list").innerHTML = rows.length
+        ? rows.map(g => `<tr><td style="font-family:var(--font-mono)">${pvEscape(g.clan_id || g.guild_id)}</td><td>${pvEscape(g.region || "BD")}</td><td>${g.count || 0}</td><td>${g.current_bots || 0}</td><td>${new Date((g.at || 0) * 1000).toLocaleString()}</td></tr>`).join("")
+        : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No guild launch history yet.</td></tr>';
+    } catch (e) {}
+  }
+  document.getElementById("reload-history-btn").addEventListener("click", loadHistory);
+
+  document.getElementById("pw-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const o = document.getElementById("pw-old").value;
+    const n = document.getElementById("pw-new").value;
+    const c = document.getElementById("pw-confirm").value;
+    const msg = document.getElementById("pw-msg");
+    if (n !== c) { msg.style.color = "var(--danger)"; msg.textContent = "Passwords do not match."; return; }
+    const r = await api("/api/user/change_password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ old_password: o, new_password: n })
+    });
+    msg.style.color = r.ok ? "var(--green)" : "var(--danger)";
+    msg.textContent = r.ok ? "Password updated successfully." : (r.error || "Update failed");
+    if (r.ok) e.target.reset();
+  });
+
+  document.getElementById("sq-filters").addEventListener("click", (e) => {
+    const btn = e.target.closest(".filter-pill");
+    if (!btn) return;
+    currentFilter = btn.dataset.filter;
+    document.querySelectorAll(".filter-pill").forEach(b => b.classList.toggle("active", b === btn));
+    renderTeams();
+  });
+  document.getElementById("sq-search").addEventListener("input", renderTeams);
+  document.getElementById("refresh-btn").addEventListener("click", () => { loadDashboard(); pvToast("Dashboard refreshed"); });
+  document.getElementById("logout-btn").addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    location.href = "/login";
+  });
+
+  initAuth().then(() => {
+    loadDashboard();
+    loadNotices();
+    loadLicense();
+    setInterval(loadDashboard, 5000);
+  });
+})();
+</script>
+</body>
+</html>
