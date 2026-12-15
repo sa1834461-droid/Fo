@@ -4056,7 +4056,7 @@ async def api_admin_login(request):
         )
     try:
         body = await request.json()
-        username = str(body.get("username", "")).strip().lstrip("@").lower()
+        # Admin access is password-only; no username field is required.
         password = str(body.get("password", ""))
         remember = bool(body.get("remember_me", False))
         users = load_users()
@@ -4064,9 +4064,9 @@ async def api_admin_login(request):
         env_ok = bool(_ENV_ADMIN_PASSWORD) and secrets.compare_digest(password, _ENV_ADMIN_PASSWORD)
         gen_ok = bool(_GENERATED_ADMIN_PASSWORD) and secrets.compare_digest(password, _GENERATED_ADMIN_PASSWORD)
         hash_ok, _ = _verify_password(password, admin_rec.get("password", ""))
-        if not secrets.compare_digest(username, ADMIN_USERNAME) or not (env_ok or gen_ok or hash_ok):
+        if not (env_ok or gen_ok or hash_ok):
             _auth_rate_limiter.record_failure(rl_key)
-            return aiohttp.web.json_response({"ok": False, "error": "Invalid admin username or password"}, status=401)
+            return aiohttp.web.json_response({"ok": False, "error": "Invalid admin password"}, status=401)
         _auth_rate_limiter.reset(rl_key)
         ttl = SESSION_TTL_REMEMBER if remember else SESSION_TTL_DEFAULT
         token = _make_session_token()
