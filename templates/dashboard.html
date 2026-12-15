@@ -188,7 +188,7 @@
   <div class="pv-main">
     <header class="pv-topbar">
       <div style="display:flex;align-items:center;gap:12px">
-        <button class="pv-btn pv-btn-sm pv-mobile-toggle" id="mobile-menu-btn" aria-label="Open menu"><i class="fa-solid fa-bars"></i></button>
+        <button class="pv-btn pv-btn-sm pv-mobile-toggle" id="mobile-menu-btn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
         <div>
           <div style="font-weight:700;font-size:15px" id="topbar-title">Overview &amp; Squads</div>
           <div style="font-size:11.5px;color:var(--muted)" id="last-updated">Syncing telemetry...</div>
@@ -389,13 +389,32 @@
 
   const sidebar = document.getElementById("sidebar");
   const backdrop = document.getElementById("sidebar-backdrop");
-  document.getElementById("mobile-menu-btn").addEventListener("click", () => {
-    sidebar.classList.toggle("open");
-    backdrop.classList.toggle("open");
-  });
-  backdrop.addEventListener("click", () => {
+  const menuButton = document.getElementById("mobile-menu-btn");
+  function closeMobileMenu() {
     sidebar.classList.remove("open");
     backdrop.classList.remove("open");
+    document.body.classList.remove("pv-menu-open");
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton.setAttribute("aria-label", "Open menu");
+  }
+  function openMobileMenu() {
+    sidebar.classList.add("open");
+    backdrop.classList.add("open");
+    document.body.classList.add("pv-menu-open");
+    menuButton.setAttribute("aria-expanded", "true");
+    menuButton.setAttribute("aria-label", "Close menu");
+  }
+  menuButton.setAttribute("aria-controls", "sidebar");
+  menuButton.setAttribute("aria-expanded", "false");
+  menuButton.addEventListener("click", () => {
+    sidebar.classList.contains("open") ? closeMobileMenu() : openMobileMenu();
+  });
+  backdrop.addEventListener("click", closeMobileMenu);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMobileMenu();
+  });
+  sidebar.querySelectorAll("a.pv-nav-btn").forEach(link => {
+    link.addEventListener("click", closeMobileMenu);
   });
 
   // Tab navigation
@@ -406,8 +425,7 @@
       document.querySelectorAll(".pv-nav-btn[data-page]").forEach(b => b.classList.toggle("active", b === btn));
       document.querySelectorAll(".page-pane").forEach(p => p.classList.toggle("active", p.id === "page-" + page));
       document.getElementById("topbar-title").textContent = titles[page] || "Dashboard";
-      sidebar.classList.remove("open");
-      backdrop.classList.remove("open");
+      closeMobileMenu();
       if (page === "history") loadHistory();
     });
   });
@@ -681,5 +699,6 @@
   });
 })();
 </script>
+<script src="/assets/DIABLO-fx.js" defer></script>
 </body>
 </html>

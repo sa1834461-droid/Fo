@@ -293,13 +293,30 @@
     pwToggle.innerHTML = isPw ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
   });
 
-  document.getElementById("adm-menu-btn").addEventListener("click", () => {
-    sidebar.classList.toggle("open");
-    backdrop.classList.toggle("open");
-  });
-  backdrop.addEventListener("click", () => {
+  const menuButton = document.getElementById("adm-menu-btn");
+  function closeAdminMenu() {
     sidebar.classList.remove("open");
     backdrop.classList.remove("open");
+    document.body.classList.remove("adm-menu-open");
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton.setAttribute("aria-label", "Open admin menu");
+  }
+  function openAdminMenu() {
+    sidebar.classList.add("open");
+    backdrop.classList.add("open");
+    document.body.classList.add("adm-menu-open");
+    menuButton.setAttribute("aria-expanded", "true");
+    menuButton.setAttribute("aria-label", "Close admin menu");
+  }
+  menuButton.setAttribute("aria-controls", "adm-sidebar");
+  menuButton.setAttribute("aria-expanded", "false");
+  menuButton.setAttribute("aria-label", "Open admin menu");
+  menuButton.addEventListener("click", () => {
+    sidebar.classList.contains("open") ? closeAdminMenu() : openAdminMenu();
+  });
+  backdrop.addEventListener("click", closeAdminMenu);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeAdminMenu();
   });
 
   const tabTitles = {
@@ -319,8 +336,7 @@
       document.querySelectorAll(".pv-nav-btn[data-tab]").forEach(b => b.classList.toggle("active", b === btn));
       document.querySelectorAll(".adm-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + t));
       document.getElementById("adm-title").textContent = tabTitles[t] || "Admin";
-      sidebar.classList.remove("open");
-      backdrop.classList.remove("open");
+      closeAdminMenu();
     });
   });
 
@@ -638,5 +654,6 @@
   checkSession();
 })();
 </script>
+<script src="/assets/DIABLO-fx.js" defer></script>
 </body>
 </html>
