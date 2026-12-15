@@ -4264,7 +4264,13 @@ async def api_admin_clear_old_tasks(request):
     users=load_users()
     for user in users.values():
         task=user.get("task_reward") or {}
-        if task.get("status")=="assigned": user["task_reward"]={"status":"ready"}
+        if task.get("status") in ("assigned","coupon_ready"):
+            user["task_reward"]={"status":"ready"}
+    coupons=load_coupons()
+    for code, coupon in list(coupons.items()):
+        if isinstance(coupon,dict) and coupon.get("source")=="vplink_coupon" and not coupon.get("used_by"):
+            coupons.pop(code,None)
+    save_coupons(coupons)
     save_users(users); _save_task_links([])
     return aiohttp.web.json_response({"ok":True,"task_links_removed":removed})
 
