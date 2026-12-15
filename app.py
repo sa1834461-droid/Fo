@@ -3248,6 +3248,7 @@ async def api_me(request):
         "ok": True,
         "username": s["username"],
         "is_admin": s.get("is_admin", False),
+        "credits": int(user_rec.get("credits", 999999 if s.get("is_admin") else DEFAULT_USER_CREDITS) or 0),
         "guilds": user_rec.get("guilds", []),
     })
 
