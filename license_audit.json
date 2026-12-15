@@ -1,0 +1,74 @@
+[
+  {
+    "ts": 1797263191,
+    "iso": "2026-12-14 15:46:31 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 362d 8h left)"
+  },
+  {
+    "ts": 1797263539,
+    "iso": "2026-12-14 15:52:19 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 362d 8h left)"
+  },
+  {
+    "ts": 1797263569,
+    "iso": "2026-12-14 15:52:49 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 362d 8h left)"
+  },
+  {
+    "ts": 1797263666,
+    "iso": "2026-12-14 15:54:26 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 362d 8h left)"
+  },
+  {
+    "ts": 1797265633,
+    "iso": "2026-12-14 16:27:13 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 362d 7h left)"
+  },
+  {
+    "ts": 1797269258,
+    "iso": "2026-12-14 17:27:38 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 362d 6h left)"
+  },
+  {
+    "ts": 1797269301,
+    "iso": "2026-12-14 17:28:21 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 362d 6h left)"
+  },
+  {
+    "ts": 1797318106,
+    "iso": "2026-12-15 07:01:46 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 361d 16h left)"
+  },
+  {
+    "ts": 1797318194,
+    "iso": "2026-12-15 07:03:14 UTC",
+    "event": "startup_check",
+    "key_id": "SYSTEM-ENV",
+    "ok": true,
+    "detail": "Startup license verified (CONFIGURED_EXPIRY, 361d 16h left)"
+  }
+]
