@@ -1619,14 +1619,14 @@ function updateLaunchButton(){
     const btn = document.getElementById("launch-btn");
     const txt = document.getElementById("launch-text");
     if(btn.dataset.loading === "true") return;
-    if(me.credits >= count){
+    if(me.unlimited || me.credits >= 1){
         btn.disabled = false;
         btn.classList.remove("insufficient");
-        txt.innerText = "Launch Guild";
+        txt.innerText = (!me.unlimited && me.credits < count) ? "Launch " + me.credits + " Bot(s)" : "Launch Guild";
     } else {
         btn.disabled = true;
         btn.classList.add("insufficient");
-        txt.innerText = "Insufficient Credits (Need " + count + ", Have " + me.credits + ")";
+        txt.innerText = "No Credits Remaining";
     }
 }
 
@@ -2630,10 +2630,16 @@ function _renderLaunchProgress(meta, fallbackTotal){
 
 async function launchGroup(){
     const clan = document.getElementById("g-clan").value.trim();
-    const count = parseInt(document.getElementById("g-count").value, 10);
+    let count = parseInt(document.getElementById("g-count").value, 10);
     const region = document.getElementById("g-region").value;
     if(!clan){ toast("Enter Clan ID", "error"); return; }
-    if(me.credits < count){ toast("Not enough credits", "error"); return; }
+    if(!me.unlimited && me.credits < 1){ toast("No credits remaining", "error"); return; }
+    if(!me.unlimited && count > me.credits){
+        count = me.credits;
+        document.getElementById("g-count").value = String(count);
+        updateLaunchButton();
+        toast("Only " + count + " credit(s) available. Generating " + count + " bot(s).", "info");
+    }
 
     const launchButton = document.getElementById("launch-btn");
     launchButton.dataset.loading = "true";
@@ -2672,15 +2678,13 @@ async function launchGroup(){
             return;
         }
         toast("Guild launching...", "success");
-        me.credits = d.credits_left;
-        document.getElementById("credits-value").innerText = d.credits_left;
         await loadMe();
 
         let finished = false;
         const pollOnce = async () => {
             if(finished) return;
             try{
-                const pr = await fetch("/api/progress");
+                const pr = await fetch("/api/progress?launch_id=" + encodeURIComponent(d.launch_id));
                 const pd = await pr.json();
                 _renderLaunchProgress(pd.create_meta || {}, count);
                 if(!pd.creating && (Date.now() - _launchStartedAt) > 1200){
@@ -2690,9 +2694,14 @@ async function launchGroup(){
                     document.getElementById("lm-s3").className = "lm-st done";
                     document.getElementById("lm-l2").className = "lm-line done";
                     document.getElementById("lm-bar-fill").style.width = "100%";
-                    document.getElementById("lm-foot-btn").innerText = "Group Ready ✓";
+                    const finalMeta = pd.create_meta || {};
+                    const made = Number(finalMeta.done || 0);
+                    document.getElementById("lm-foot-btn").innerText = made > 0 ? ("Generated " + made + " Bot(s) ✓") : "Generation Failed · Credits Refunded";
+                    if(finalMeta.error) toast(finalMeta.error, "error");
+                    if(Number(finalMeta.credits_refunded || 0) > 0) toast(finalMeta.credits_refunded + " credit(s) refunded for failed bot(s).", "success");
+                    await loadMe();
                     loadBots();
-                    setTimeout(closeLaunchModal, 1100);
+                    setTimeout(closeLaunchModal, 1800);
                 }
             }catch(_){}
         };
