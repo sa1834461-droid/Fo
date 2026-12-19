@@ -2876,7 +2876,14 @@ async function checkNotices(){
     }catch(e){}
 }
 
-function manualRefresh(){ loadBots(); loadMe(); toast("Refreshed", "info"); }
+function manualRefresh(){
+    loadBots();
+    loadMe();
+    loadDropTask();
+    loadHistory();
+    checkNotices();
+    toast("Refreshed", "info");
+}
 
 async function logout(){
     await fetch("/api/auth/logout", {method:"POST"});
@@ -2910,7 +2917,16 @@ setInterval(()=>{
     if(document.visibilityState === "visible") loadMe();
 }, 25000);
 document.addEventListener("visibilitychange", ()=>{
-    if(document.visibilityState === "visible") loadBots();
+    if(document.visibilityState === "visible"){
+        loadBots();
+        loadMe();
+        loadDropTask();
+        checkNotices();
+    }
+});
+window.addEventListener("pageshow", ()=>{
+    loadMe();
+    loadDropTask();
 });
 
 loadMe().then(()=>{ loadBots(); checkNotices(); });
