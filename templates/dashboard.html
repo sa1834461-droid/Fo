@@ -1670,10 +1670,7 @@ async function loadBots(){
     if(_loadingBots) return;
     _loadingBots = true;
     try{
-        const [sr, tr] = await Promise.all([
-            fetch("/api/stats?ts=" + Date.now(), {cache:"no-store"}),
-            fetch("/api/teams?ts=" + Date.now(), {cache:"no-store"})
-        ]);
+        const [sr, tr] = await Promise.all([fetch("/api/stats"), fetch("/api/teams")]);
         const d = await sr.json();
         const td = await tr.json();
         const accs = d.accounts || [];
@@ -1773,30 +1770,9 @@ function renderGroups(teams, accs, logs, statsData){
     const filtered = _filterTeamsList(teams);
 
     if(teams.length === 0){
-        const pending = Array.isArray(me.guilds) ? me.guilds : [];
-        document.getElementById("groups-count").innerText = pending.length;
-        const emptyHtml = pending.length
-            ? pending.slice().reverse().map(g => {
-                const gid = esc(g.guild_id || g.clan_id || "Unknown");
-                const region = esc(g.region || "BD");
-                const count = Number(g.count || 0);
-                const when = g.at ? new Date(Number(g.at) * 1000).toLocaleString() : "Just now";
-                return `<div class="guild-card" style="margin-bottom:12px">
-                    <div class="gc-top">
-                        <div class="gc-avatar"><i class="fa-solid fa-hourglass-half"></i></div>
-                        <div class="gc-info">
-                            <div class="gc-name">Guild ${gid}</div>
-                            <div class="gc-meta"><b>Region:</b> ${region} · <b>Bots requested:</b> ${count}</div>
-                            <div class="gc-meta" style="margin-top:5px;color:var(--gold)">Waiting for bot generation / team sync…</div>
-                            <div class="gc-meta" style="margin-top:4px">Started: ${esc(when)}</div>
-                        </div>
-                    </div>
-                </div>`;
-            }).join("")
-            : `<div class="empty-groups"><div class="box"><i class="fa-solid fa-inbox"></i></div><div class="t1">No active guilds yet</div><div class="t2">Launch a new guild to get started</div></div>`;
-        const sig = pending.length ? "pending:" + pending.map(g => g.guild_id || g.clan_id).join(",") : "empty";
-        if(box._sig !== sig){
-            box._sig = sig;
+        const emptyHtml = `<div class="empty-groups"><div class="box"><i class="fa-solid fa-inbox"></i></div><div class="t1">No active guilds yet</div><div class="t2">Launch a new guild to get started</div></div>`;
+        if(box._sig !== "empty"){
+            box._sig = "empty";
             box.innerHTML = emptyHtml;
         }
         return;
@@ -2900,19 +2876,13 @@ async function checkNotices(){
     }catch(e){}
 }
 
-async function manualRefresh(){
-    const btn = document.querySelector(".gh-r .ref");
-    if(btn){ btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Refreshing…'; }
-    try{
-        await loadMe();
-        await loadBots();
-        await Promise.all([loadDropTask(), loadHistory(), checkNotices()]);
-        toast("Guild list refreshed", "success");
-    }catch(e){
-        toast("Refresh failed. Please try again.", "error");
-    }finally{
-        if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate"></i>Refresh'; }
-    }
+function manualRefresh(){
+    loadBots();
+    loadMe();
+    loadDropTask();
+    loadHistory();
+    checkNotices();
+    toast("Refreshed", "info");
 }
 
 async function logout(){
@@ -2946,17 +2916,17 @@ setInterval(()=>{
 setInterval(()=>{
     if(document.visibilityState === "visible") loadMe();
 }, 25000);
-document.addEventListener("visibilitychange", async ()=>{
+document.addEventListener("visibilitychange", ()=>{
     if(document.visibilityState === "visible"){
-        await loadMe();
-        await loadBots();
+        loadBots();
+        loadMe();
         loadDropTask();
         checkNotices();
     }
 });
-window.addEventListener("pageshow", async ()=>{
-    await loadMe();
-    await loadBots();
+window.addEventListener("pageshow", ()=>{
+    loadMe();
+    loadDropTask();
 });
 
 loadMe().then(()=>{ loadBots(); checkNotices(); });
