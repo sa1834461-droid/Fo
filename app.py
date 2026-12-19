@@ -3825,7 +3825,9 @@ async def api_admin_create_coupon(request):
         while code in coupons:
             code = "DIABLO-" + secrets.token_hex(4).upper()
         try:
-            short_url = await create_vplink_short_url(f"https://{code}.com")
+            short_url, shorten_error = await _vplink_shorten(f"https://{code}.com")
+            if shorten_error:
+                raise RuntimeError(f"VPlink: {shorten_error}")
             if not short_url or short_url.rstrip("/") == f"https://{code}.com":
                 raise RuntimeError("VPlink did not return a valid shortened URL.")
             coupons[code] = {"credits": credits, "created": time.time(), "used_by": None, "short_url": short_url}
