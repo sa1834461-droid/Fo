@@ -449,7 +449,7 @@ body::before{background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(167,139,2
     <div class="card section-card" id="coupons">
         <div class="card-body" style="border-bottom:1px solid var(--line,#333)">
             <div class="card-head"><div class="card-ic"><i class="fa-solid fa-file-import"></i></div><div class="card-title">Bulk Import Coupon Codes</div></div>
-            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste one code per line (up to 2,000 at a time). Accepted formats: DIABLO-44046186 or https://DIABLO-44046186.com. A URL without .com (https://DIABLO-44046186) is rejected. The system sends the exact .com destination to VPlink.</span></div>
+            <div class="info"><i class="fa-solid fa-circle-info"></i><span>Paste up to 25 codes per import (VPlink API rate limit). Set VPLINK_API_TOKEN in your server environment. Accepted formats: DIABLO-44046186 or https://DIABLO-44046186.com. A URL without .com (https://DIABLO-44046186) is rejected. The system sends the exact .com destination to VPlink.</span></div>
             <div class="field"><label>Coupon Codes — one per line</label><textarea id="bulk-coupon-codes" rows="6" placeholder="DIABLO-173CDC36&#10;DIABLO-AB12CD34&#10;https://DIABLO-9988AABB"></textarea></div>
             <div class="eng-grid">
                 <div class="field"><label>Credits per coupon</label><input id="bulk-coupon-credits" type="number" min="1" max="100000" value="4"></div>
