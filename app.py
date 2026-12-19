@@ -2809,7 +2809,8 @@ async def api_redeem(request):
         tasks = load_vplink_tasks()
         for link in tasks:
             if link.get("id") == active.get("link_id") and link.get("task_id") == coupon_rec.get("task_id"):
-                link.update({"status": "available"})
+                # A redeemed task URL must never be recycled for another coupon.
+                link.update({"status": "used"})
                 for key in ("assigned_to", "task_id", "assigned_at", "coupon_code_issued", "approved_at"):
                     link.pop(key, None)
                 break
