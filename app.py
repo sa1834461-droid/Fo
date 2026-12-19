@@ -3607,23 +3607,30 @@ async def _vplink_shorten(long_url: str) -> tuple:
     token = os.environ.get("VPLINK_API_TOKEN", "").strip()
     if not token:
         return None, "VPLINK_API_TOKEN is not configured"
-    endpoint = "https://vplinks.in/api/v1/shorten/"
+    endpoint = "https://vplink.in/st"
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as session:
-            async with session.get(endpoint, params={"api": token, "url": long_url, "format": "json"}) as resp:
+        timeout = aiohttp.ClientTimeout(total=25)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(
+                endpoint,
+                params={"api": token, "url": long_url},
+                allow_redirects=False,
+            ) as resp:
+                location = resp.headers.get("Location", "").strip()
+                if resp.status in (301, 302, 303, 307, 308) and location.startswith("https://vplink.in/"):
+                    return location, None
+                body = await resp.text()
                 try:
-                    data = await resp.json(content_type=None)
+                    data = json.loads(body)
                 except Exception:
-                    data = {"message": (await resp.text())[:300]}
-                if resp.status != 200 or data.get("status") != "success":
-                    return None, str(data.get("message") or f"VPlink HTTP {resp.status}")
-                short_url = str(data.get("shortenedUrl") or "").strip()
-                if not short_url.startswith("https://vplinks.in/"):
-                    return None, "VPlink returned an unexpected short URL"
-                return short_url, None
+                    data = {}
+                short_url = str(data.get("shortenedUrl") or data.get("short_url") or "").strip()
+                if resp.status == 200 and short_url.startswith("https://vplink.in/"):
+                    return short_url, None
+                message = data.get("message") or data.get("error") or body[:250] or f"VPlink HTTP {resp.status}"
+                return None, str(message)
     except Exception as exc:
         return None, str(exc)
-
 
 def _is_admin_request(request):
     session = _current_user(request)
