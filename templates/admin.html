@@ -566,12 +566,16 @@ function showAdminContent(){
 }
 
 async function refreshAll(){
-    loadStats(); loadSquads(); loadLogs(); loadEngineSettings(); loadCoupons(); loadUsers(); loadNotices(); loadHistory(); loadVPlinks();
+    const jobs = [
+        loadStats(), loadSquads(), loadLogs(), loadEngineSettings(),
+        loadCoupons(), loadUsers(), loadNotices(), loadHistory(), loadVPlinks()
+    ];
+    await Promise.allSettled(jobs);
 }
 
 async function checkSession(){
     try{
-        const r = await fetch("/api/admin/me", {credentials:"same-origin"});
+        const r = await fetch("/api/admin/me?ts=" + Date.now(), {credentials:"same-origin", cache:"no-store"});
         const d = await r.json();
         if(d.ok && d.is_admin) showAdminContent();
     }catch(e){}
@@ -579,7 +583,7 @@ async function checkSession(){
 
 async function loadStats(){
     try{
-        const r = await fetch("/api/admin/stats");
+        const r = await fetch("/api/admin/stats?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         if(!d.ok) return;
         document.getElementById("st-users").innerText = d.total_users;
@@ -613,7 +617,7 @@ function setLogFilter(mode, btn){
 
 async function loadLogs(){
     try{
-        const r = await fetch("/api/admin/logs");
+        const r = await fetch("/api/admin/logs?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         const box = document.getElementById("logs-box");
         if(!box) return;
@@ -631,7 +635,7 @@ async function loadLogs(){
 
 async function loadSquads(){
     try{
-        const r = await fetch("/api/admin/squads");
+        const r = await fetch("/api/admin/squads?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         const box = document.getElementById("squads-box");
         const teams = d.ok ? (d.teams || []) : [];
@@ -675,7 +679,7 @@ async function admTeamDel(gid){
 
 async function loadEngineSettings(){
     try{
-        const r = await fetch("/api/admin/settings");
+        const r = await fetch("/api/admin/settings?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         if(!d.ok) return;
         const setIfIdle = (id, v) => { const el = document.getElementById(id); if(el && document.activeElement !== el) el.value = v; };
@@ -727,7 +731,7 @@ async function createNotice(){
 
 async function loadNotices(){
     try{
-        const r = await fetch("/api/admin/notices");
+        const r = await fetch("/api/admin/notices?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         const box = document.getElementById("notices-box");
         if(!d.ok || !d.notices || !d.notices.length){ box.innerHTML = '<div class="empty"><i class="fa-solid fa-bullhorn"></i>No notices</div>'; return; }
@@ -850,7 +854,7 @@ async function clearUsedCoupons(){
 
 async function loadVPlinks(){
     try{
-        const r=await fetch("/api/admin/task-links");const d=await r.json();
+        const r=await fetch("/api/admin/task-links?ts=" + Date.now(), {cache:"no-store"});const d=await r.json();
         if(!d.ok)return;
         const box=document.getElementById("drop-links-box");
         box.innerHTML=(d.links||[]).length?(d.links||[]).map(x=>`<div class="row"><div style="flex:1;min-width:180px"><div class="row-code">${esc(x.url)}</div><div class="row-meta">${x.coupon_code?`<span>Coupon: <b>${esc(x.coupon_code)}</b></span>`:""}<span>Status: <b>${esc(x.status||"available")}</b></span>${x.assigned_to?`<span>Assigned: <b>${esc(x.assigned_to)}</b></span>`:""}</div></div>${x.status==="available"?`<button class="adm-sm danger" onclick="deleteVPlink('${esc(x.id)}')"><i class="fa-solid fa-trash"></i></button>`:""}</div>`).join(""):'<div class="empty">No links added yet</div>';
@@ -917,7 +921,7 @@ async function importCouponCodes(){
 
 async function loadCoupons(){
     try{
-        const r = await fetch("/api/admin/coupons");
+        const r = await fetch("/api/admin/coupons?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         const box = document.getElementById("coupons-box");
         let list = d.ok ? (d.coupons || []) : [];
@@ -996,7 +1000,7 @@ async function admDeleteUser(username){
 
 async function loadUsers(){
     try{
-        const r = await fetch("/api/admin/users");
+        const r = await fetch("/api/admin/users?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         const box = document.getElementById("users-box");
         if(!d.ok || !d.users || !d.users.length){ box.innerHTML = '<div class="empty"><i class="fa-solid fa-users"></i>No users yet</div>'; return; }
@@ -1016,7 +1020,7 @@ async function loadUsers(){
 
 async function loadHistory(){
     try{
-        const r = await fetch("/api/admin/history");
+        const r = await fetch("/api/admin/history?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         const box = document.getElementById("history-box");
         if(!d.ok || !d.history || !d.history.length){ box.innerHTML = '<div class="empty"><i class="fa-solid fa-clock-rotate-left"></i>No history yet</div>'; return; }
@@ -1049,7 +1053,15 @@ const refreshButton=document.getElementById("refresh-admin");
 async function manualRefreshAdmin(){
     refreshButton.disabled=true;
     refreshButton.innerHTML='<i class="fa-solid fa-circle-notch fa-spin"></i> Refreshing';
-    try{await refreshAll();}finally{refreshButton.disabled=false;refreshButton.innerHTML='<i class="fa-solid fa-rotate"></i> Refresh data';}
+    try{
+        await refreshAll();
+        toast("Admin data refreshed", "success");
+    }catch(e){
+        toast("Refresh failed. Please try again.", "error");
+    }finally{
+        refreshButton.disabled=false;
+        refreshButton.innerHTML='<i class="fa-solid fa-rotate"></i> Refresh data';
+    }
 }
 
 async function logout(){
