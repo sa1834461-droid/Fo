@@ -2374,10 +2374,15 @@ async def serve_index(request):
 
 async def serve_dashboard(request):
     path = os.path.join(TEMPLATES_DIR, "dashboard.html")
+    headers = {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0",
+    }
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
-            return aiohttp.web.Response(text=f.read(), content_type="text/html")
-    return aiohttp.web.Response(text="<h1>DIABLO GLORY DASHBOARD</h1><p>dashboard.html not found</p>", content_type="text/html")
+            return aiohttp.web.Response(text=f.read(), content_type="text/html", headers=headers)
+    return aiohttp.web.Response(text="<h1>DIABLO GLORY DASHBOARD</h1><p>dashboard.html not found</p>", content_type="text/html", headers=headers)
 
 
 async def serve_login(request):
