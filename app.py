@@ -4239,8 +4239,18 @@ async def api_admin_history(request):
 
 
 # ==================== WEB APPLICATION INITIALIZATION ====================
+@aiohttp.web.middleware
+async def no_stale_cache_middleware(request, handler):
+    """Prevent browsers/proxies from serving stale pages, API state, or assets."""
+    response = await handler(request)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
 def create_web_app() -> aiohttp.web.Application:
-    app = aiohttp.web.Application()
+    app = aiohttp.web.Application(middlewares=[no_stale_cache_middleware])
 
     # Route mappings
     app.router.add_get("/", serve_login)
