@@ -1598,7 +1598,7 @@ function switchTab(name, btn){
 
 async function loadMe(){
     try{
-        const r = await fetch("/api/auth/me");
+        const r = await fetch("/api/auth/me?ts=" + Date.now(), {cache:"no-store"});
         const d = await r.json();
         if(!d.ok){ location.href = "/"; return; }
         me = d;
@@ -1670,7 +1670,10 @@ async function loadBots(){
     if(_loadingBots) return;
     _loadingBots = true;
     try{
-        const [sr, tr] = await Promise.all([fetch("/api/stats"), fetch("/api/teams")]);
+        const [sr, tr] = await Promise.all([
+            fetch("/api/stats?ts=" + Date.now(), {cache:"no-store"}),
+            fetch("/api/teams?ts=" + Date.now(), {cache:"no-store"})
+        ]);
         const d = await sr.json();
         const td = await tr.json();
         const accs = d.accounts || [];
@@ -2876,13 +2879,23 @@ async function checkNotices(){
     }catch(e){}
 }
 
-function manualRefresh(){
-    loadBots();
-    loadMe();
-    loadDropTask();
-    loadHistory();
-    checkNotices();
-    toast("Refreshed", "info");
+async function manualRefresh(){
+    const btn = document.querySelector(".gh-r .ref");
+    if(btn){ btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Refreshing…'; }
+    try{
+        // Finish any background poll first; otherwise loadBots() can silently skip this refresh.
+        await loadMe();
+        while(_loadingBots){
+            await new Promise(resolve => setTimeout(resolve, 120));
+        }
+        await loadBots();
+        await Promise.all([loadDropTask(), loadHistory(), checkNotices()]);
+        toast("Guild list refreshed", "success");
+    }catch(e){
+        toast("Refresh failed. Please try again.", "error");
+    }finally{
+        if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Refresh'; }
+    }
 }
 
 async function logout(){
@@ -2916,17 +2929,23 @@ setInterval(()=>{
 setInterval(()=>{
     if(document.visibilityState === "visible") loadMe();
 }, 25000);
-document.addEventListener("visibilitychange", ()=>{
+document.addEventListener("visibilitychange", async ()=>{
     if(document.visibilityState === "visible"){
-        loadBots();
-        loadMe();
+        await loadMe();
+        while(_loadingBots){
+            await new Promise(resolve => setTimeout(resolve, 120));
+        }
+        await loadBots();
         loadDropTask();
         checkNotices();
     }
 });
-window.addEventListener("pageshow", ()=>{
-    loadMe();
-    loadDropTask();
+window.addEventListener("pageshow", async ()=>{
+    await loadMe();
+    while(_loadingBots){
+        await new Promise(resolve => setTimeout(resolve, 120));
+    }
+    await loadBots();
 });
 
 loadMe().then(()=>{ loadBots(); checkNotices(); });
