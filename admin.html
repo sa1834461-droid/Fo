@@ -772,34 +772,64 @@ async function dismissNotice(id){
 }
 
 async function createCoupon(){
-    const credits = parseInt(document.getElementById("cp-credits").value,10);
-    const count = Math.max(1, Math.min(20, parseInt((document.getElementById("cp-count")?.value) || "1", 10)));
+    const credits = Number.parseInt(document.getElementById("cp-credits").value, 10);
+    const count = Number.parseInt(document.getElementById("cp-count").value, 10);
     const msg = document.getElementById("cp-msg");
+    const btn = document.querySelector('button[onclick="createCoupon()"]');
+    if(!Number.isInteger(credits) || credits < 1 || credits > 100000){
+        msg.className = "msg err"; msg.textContent = "Enter credits between 1 and 100000."; return;
+    }
+    if(!Number.isInteger(count) || count < 1 || count > 20){
+        msg.className = "msg err"; msg.textContent = "Enter a quantity between 1 and 20."; return;
+    }
     msg.className = "msg";
     msg.textContent = "Generating coupons and converting them through VPlink…";
-    if(!credits || credits < 1){ toast("Credits ≥ 1", "error"); return; }
+    if(btn) btn.disabled = true;
     try{
-        const r = await fetch("/api/admin/coupon/create", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({credits, count})});
-        const d = await r.json();
-        if(d.ok){
-            const items = d.generated || [];
+        const r = await fetch("/api/admin/coupon/create", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({credits, count})
+        });
+        let d;
+        try { d = await r.json(); } catch (_) { throw new Error("Server returned an invalid response."); }
+        const items = Array.isArray(d.generated) ? d.generated : [];
+        if(d.ok && items.length){
             msg.className = d.failed ? "msg err" : "msg ok";
-            msg.innerHTML = "<b>✅ " + items.length + " coupon(s) generated and automatically converted.</b>" +
-                items.map(x => '<div style="margin-top:7px;overflow-wrap:anywhere"><b>'+esc(x.code)+'</b> · '+esc(x.short_url)+' <button class="adm-sm gold" type="button" onclick="copyCode(\''+esc(x.code)+'\')">Copy code</button></div>').join("") +
-                (d.failed ? "<div style='margin-top:8px'>Failed: "+d.failed+". "+(d.failures||[]).map(x=>esc(x.error||x.code||"Error")).join("; ")+"</div>" : "");
-            toast("Created " + items.length + " VPlink coupon(s)", items.length ? "success" : "error");
+            const copyAll = items.length > 1
+                ? '<button class="adm-sm gold" type="button" id="copy-all-generated">Copy All Codes</button>' : '';
+            msg.innerHTML = "<b>✅ " + items.length + " coupon(s) generated and converted.</b> " + copyAll +
+                items.map(x => '<div style="margin-top:7px;overflow-wrap:anywhere"><b>'+esc(x.code)+'</b> · '+esc(x.short_url||"")+' <button class="adm-sm gold" type="button" data-copy-code="'+esc(x.code)+'">Copy code</button></div>').join("") +
+                (d.failed ? "<div style='margin-top:8px'>Failed: "+d.failed+". "+(d.failures||[]).map(x=>esc((x.code?x.code+": ":"")+(x.error||"Error"))).join("; ")+"</div>" : "");
+            const allBtn = document.getElementById("copy-all-generated");
+            if(allBtn) allBtn.addEventListener("click", () => copyAllCodes(items.map(x=>x.code)));
+            msg.querySelectorAll("[data-copy-code]").forEach(b => b.addEventListener("click", () => copyCode(b.dataset.copyCode)));
+            toast("Created " + items.length + " VPlink coupon(s)", "success");
             loadCoupons(); loadStats(); loadVPlinks();
         } else {
             msg.className = "msg err";
-            const details = (d.failures || []).map(x => {
-                const code = x.code ? x.code + ": " : "";
-                return code + (x.error || x.message || "Unknown VPlink error");
-            });
-            msg.innerHTML = "❌ " + esc(d.error || d.message || "Coupon generation failed.") +
-                (details.length ? "<div style='margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere'>" + details.map(esc).join("<br>") + "</div>" : "");
-            toast(details.length ? details[0] : (d.error || "Coupon generation failed"), "error");
+            const details = (d.failures || []).map(x => (x.code ? x.code + ": " : "") + (x.error || x.message || "Unknown VPlink error"));
+            msg.textContent = "❌ " + (d.error || d.message || ("Coupon generation failed (HTTP " + r.status + ").")) + (details.length ? "\n" + details.join("\n") : "");
+            toast(d.error || details[0] || "Coupon generation failed", "error");
         }
-    }catch(e){ msg.className = "msg err"; msg.innerText = "Network error: " + (e.message || String(e)); }
+    }catch(e){ msg.className = "msg err"; msg.textContent = "❌ " + (e.message || "Network error"); }
+    finally { if(btn) btn.disabled = false; }
+}
+
+async function copyAllCodes(codes){
+    const text = (codes || []).filter(Boolean).join("\n");
+    if(!text){ toast("No coupon codes to copy", "error"); return; }
+    try{
+        if(navigator.clipboard && window.isSecureContext){
+            await navigator.clipboard.writeText(text);
+        } else {
+            const area = document.createElement("textarea");
+            area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
+            document.body.appendChild(area); area.select();
+            const copied = document.execCommand("copy"); area.remove();
+            if(!copied) throw new Error("Clipboard permission denied");
+        }
+        toast("Copied all " + codes.length + " coupon codes", "success");
+    }catch(e){ toast("Could not copy codes: " + (e.message || "clipboard error"), "error"); }
 }
 
 async function addCredits(){
@@ -1031,8 +1061,14 @@ async function loadHistory(){
 }
 
 function copyCode(code){
-    if(navigator.clipboard){ navigator.clipboard.writeText(code).then(()=>toast("Copied", "success")); }
-    else { toast("Code: " + code, "info"); }
+    if(navigator.clipboard && window.isSecureContext){
+        navigator.clipboard.writeText(code).then(()=>toast("Copied", "success")).catch(()=>toast("Could not copy code", "error"));
+    } else {
+        const area=document.createElement("textarea"); area.value=code; area.style.position="fixed"; area.style.opacity="0";
+        document.body.appendChild(area); area.select();
+        const copied=document.execCommand("copy"); area.remove();
+        toast(copied ? "Copied" : "Could not copy code", copied ? "success" : "error");
+    }
 }
 
 document.getElementById("admin-search").addEventListener("input", e=>{
