@@ -2775,6 +2775,9 @@ async def api_redeem(request):
     users = load_users()
     username = s["username"]
     coupon_rec = coupons[code]
+    task_owner = str(coupon_rec.get("task_username") or "").lower()
+    if task_owner and task_owner != username:
+        return aiohttp.web.json_response({"ok": False, "error": "This task coupon belongs to another account"})
     coupons[code]["used_by"] = username
     coupons[code]["used_at"] = time.time()
     users.setdefault(username, {"credits": 0, "guilds": []})
