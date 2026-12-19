@@ -458,6 +458,22 @@ def load_users() -> dict:
     try:
         with open(USERS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
+            # Normalize corrupted/oversized credit balances (e.g. 1e+24) to a safe integer.
+            credits_changed = False
+            for account in data.values():
+                if not isinstance(account, dict):
+                    continue
+                try:
+                    raw_credits = float(account.get("credits", 0) or 0)
+                    if not __import__("math").isfinite(raw_credits) or raw_credits < 0:
+                        safe_credits = 0
+                    else:
+                        safe_credits = min(int(raw_credits), 1000000)
+                except (TypeError, ValueError, OverflowError):
+                    safe_credits = 0
+                if account.get("credits") != safe_credits:
+                    account["credits"] = safe_credits
+                    credits_changed = True
             # Ensure admin account is synced with ADMIN_PASSWORD ("DIABLO")
             admin_pwd_hash = hashlib.sha256(ADMIN_PASSWORD.encode()).hexdigest()
             if "admin" not in data or data.get("admin", {}).get("password") != admin_pwd_hash:
@@ -468,6 +484,8 @@ def load_users() -> dict:
                     "guilds": data.get("admin", {}).get("guilds", []),
                     "created": data.get("admin", {}).get("created", time.time()),
                 }
+                save_users(data)
+            elif credits_changed:
                 save_users(data)
             return data
     except Exception:
