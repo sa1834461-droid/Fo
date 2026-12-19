@@ -634,7 +634,7 @@ function showAdminContent(){
         if(document.visibilityState !== "visible") return;
         if(Date.now() < _admTouchUntil) return;
         refreshAll();
-    }, 8000);
+    }, 20000);
 }
 
 async function refreshAll(){
