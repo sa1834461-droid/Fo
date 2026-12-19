@@ -2385,20 +2385,27 @@ async def serve_dashboard(request):
     return aiohttp.web.Response(text="<h1>DIABLO GLORY DASHBOARD</h1><p>dashboard.html not found</p>", content_type="text/html", headers=headers)
 
 
+_NO_CACHE_HTML_HEADERS = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
+
 async def serve_login(request):
     path = os.path.join(TEMPLATES_DIR, "login.html")
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
-            return aiohttp.web.Response(text=f.read(), content_type="text/html")
-    return aiohttp.web.Response(text="<h1>DIABLO GLORY LOGIN</h1><p>login.html not found</p>", content_type="text/html")
+            return aiohttp.web.Response(text=f.read(), content_type="text/html", headers=_NO_CACHE_HTML_HEADERS)
+    return aiohttp.web.Response(text="<h1>DIABLO GLORY LOGIN</h1><p>login.html not found</p>", content_type="text/html", headers=_NO_CACHE_HTML_HEADERS)
 
 
 async def serve_admin(request):
     path = os.path.join(TEMPLATES_DIR, "admin.html")
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
-            return aiohttp.web.Response(text=f.read(), content_type="text/html")
-    return aiohttp.web.Response(text="<h1>DIABLO GLORY ADMIN</h1><p>admin.html not found</p>", content_type="text/html")
+            return aiohttp.web.Response(text=f.read(), content_type="text/html", headers=_NO_CACHE_HTML_HEADERS)
+    return aiohttp.web.Response(text="<h1>DIABLO GLORY ADMIN</h1><p>admin.html not found</p>", content_type="text/html", headers=_NO_CACHE_HTML_HEADERS)
 
 
 async def api_ping(request):
