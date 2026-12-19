@@ -2676,21 +2676,34 @@ async def api_account_restart(request):
 
 
 # User Auth APIs
+async def _device_id_from_body(body: dict) -> str:
+    device_id = str(body.get("device_id", "")).strip().lower()
+    if not re.fullmatch(r"[a-f0-9]{64}", device_id):
+        return ""
+    return device_id
+
+
 async def api_register(request):
     body = await request.json()
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
-    if not u or len(p) < 4:
-        return aiohttp.web.json_response({"ok": False, "error": "Invalid username or password"})
+    device_id = await _device_id_from_body(body)
+    if not u or len(p) < 4 or not device_id:
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid username, password, or device verification"})
     users = load_users()
     if u in users:
         return aiohttp.web.json_response({"ok": False, "error": "Username already exists"})
+    # A verified device may own only one account.
+    for existing_user in users.values():
+        if existing_user.get("device_id") == device_id:
+            return aiohttp.web.json_response({"ok": False, "error": "Already have an account on this device"})
     users[u] = {
         "password": _hash_password(p),
         "is_admin": False,
         "credits": 20,
         "guilds": [],
         "created": time.time(),
+        "device_id": device_id,
     }
     save_users(users)
     return aiohttp.web.json_response({"ok": True})
@@ -2700,10 +2713,23 @@ async def api_login(request):
     body = await request.json()
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
+    device_id = await _device_id_from_body(body)
     users = load_users()
     user_rec = users.get(u)
     if not user_rec or user_rec.get("password") != _hash_password(p):
         return aiohttp.web.json_response({"ok": False, "error": "Invalid credentials"})
+    if not user_rec.get("is_admin", False):
+        if not device_id:
+            return aiohttp.web.json_response({"ok": False, "error": "Device verification failed"})
+        bound_device = user_rec.get("device_id")
+        if bound_device and bound_device != device_id:
+            return aiohttp.web.json_response({"ok": False, "error": "This account is registered to another device"})
+        if not bound_device:
+            for other_name, other_user in users.items():
+                if other_name != u and other_user.get("device_id") == device_id:
+                    return aiohttp.web.json_response({"ok": False, "error": "Already have an account on this device"})
+            user_rec["device_id"] = device_id
+            save_users(users)
     tok = _make_session_token()
     _sessions[tok] = {"username": u, "is_admin": user_rec.get("is_admin", False)}
     resp = aiohttp.web.json_response({"ok": True, "is_admin": user_rec.get("is_admin", False)})
