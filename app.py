@@ -3806,20 +3806,47 @@ async def api_admin_task_links_approve(request):
 async def api_admin_create_coupon(request):
     s = _current_user(request)
     if not s or not s.get("is_admin"):
-        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"})
-    body = await request.json()
-    credits = max(1, int(body.get("credits", 1)))
-    count = max(1, min(20, int(body.get("count", 1))))
+        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+    try:
+        body = await request.json()
+        credits = int(body.get("credits", 1))
+        count = int(body.get("count", 1))
+        if credits < 1 or credits > 100000:
+            raise ValueError("Credits must be between 1 and 100000.")
+        if count < 1 or count > 20:
+            raise ValueError("Quantity must be between 1 and 20.")
+    except (ValueError, TypeError, AttributeError) as e:
+        return aiohttp.web.json_response({"ok": False, "error": str(e) or "Invalid coupon settings."}, status=400)
+
     coupons = load_coupons()
-    codes = []
-    now_t = time.time()
+    generated, failures = [], []
     for _ in range(count):
         code = "DIABLO-" + secrets.token_hex(4).upper()
-        coupons[code] = {"credits": credits, "created": now_t, "used_by": None}
-        codes.append(code)
-    save_coupons(coupons)
-    return aiohttp.web.json_response({"ok": True, "code": codes[0], "codes": codes, "credits": credits, "count": len(codes)})
+        while code in coupons:
+            code = "DIABLO-" + secrets.token_hex(4).upper()
+        try:
+            short_url = await create_vplink_short_url(f"https://{code}.com")
+            if not short_url or short_url.rstrip("/") == f"https://{code}.com":
+                raise RuntimeError("VPlink did not return a valid shortened URL.")
+            coupons[code] = {"credits": credits, "created": time.time(), "used_by": None, "short_url": short_url}
+            generated.append({"code": code, "short_url": short_url})
+        except Exception as e:
+            failures.append({"code": code, "error": str(e) or e.__class__.__name__})
 
+    if generated:
+        save_coupons(coupons)
+    ok = len(generated) > 0
+    return aiohttp.web.json_response({
+        "ok": ok,
+        "code": generated[0]["code"] if generated else "",
+        "codes": [x["code"] for x in generated],
+        "generated": generated,
+        "credits": credits,
+        "count": len(generated),
+        "failed": len(failures),
+        "failures": failures,
+        "error": "" if ok else (failures[0]["error"] if failures else "No coupons were generated."),
+    }, status=200 if ok else 502)
 
 async def api_admin_coupons(request):
     s = _current_user(request)
