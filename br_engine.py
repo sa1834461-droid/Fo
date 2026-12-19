@@ -115,9 +115,12 @@ TEAMS_DIR = os.path.join(CURRENT_DIR, 'teams')
 TOKEN_CACHE_TTL = 21600
 START_MATCH_INTERVAL = 0.015
 NEW_MATCH_DELAY = 2
-MAX_CONCURRENT_MATCHES = 0
+# Bound CPU/RAM usage on Railway when many users run bots.
+# Increase through DIABLO_MAX_CONCURRENT_MATCHES only if the service has capacity.
+MAX_CONCURRENT_MATCHES = max(1, min(12, int(os.environ.get('DIABLO_MAX_CONCURRENT_MATCHES', '4'))))
 ENABLE_UDP_SHARDING = True
-UDP_SHARD_WORKERS = min(6, max(2, os.cpu_count() or 4))
+# Spawned UDP workers are memory-heavy; keep the default small.
+UDP_SHARD_WORKERS = max(1, min(2, int(os.environ.get('DIABLO_UDP_WORKERS', '2'))))
 MAX_MATCH_DURATION = 2400
 MATCH_IDLE_TIMEOUT = 60.0
 MATCH_GAME_IDLE_TIMEOUT = 90.0
