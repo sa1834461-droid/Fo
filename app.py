@@ -3622,12 +3622,47 @@ def save_vplink_tasks(tasks: list):
 
 
 async def _vplink_shorten(long_url: str) -> tuple:
+    """Create a VPlink URL, including the HTML quick-link form flow."""
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+
     token = os.environ.get("VPLINK_API_TOKEN", "").strip()
     if not token:
         return None, "VPLINK_API_TOKEN is not configured"
+
     endpoint = "https://vplink.in/st"
+    timeout = aiohttp.ClientTimeout(total=25)
+
+    class _QuickLinkFormParser(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.action = ""
+            self.fields = {}
+            self.in_form = False
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag.lower() == "form" and (attrs.get("id") == "quick-link" or not self.in_form):
+                self.in_form = True
+                self.action = attrs.get("action", "")
+            elif tag.lower() == "input" and self.in_form:
+                name = attrs.get("name")
+                if name:
+                    self.fields[name] = attrs.get("value", "")
+
+        def handle_endtag(self, tag):
+            if tag.lower() == "form":
+                self.in_form = False
+
+    def _extract_short_url(payload):
+        if isinstance(payload, dict):
+            candidate = (payload.get("shortenedUrl") or payload.get("short_url")
+                         or payload.get("shorturl") or payload.get("url") or "")
+            if isinstance(candidate, str) and candidate.startswith(("https://", "http://")):
+                return candidate.strip()
+        return None
+
     try:
-        timeout = aiohttp.ClientTimeout(total=25)
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get(
                 endpoint,
@@ -3636,16 +3671,56 @@ async def _vplink_shorten(long_url: str) -> tuple:
             ) as resp:
                 location = resp.headers.get("Location", "").strip()
                 if resp.status in (301, 302, 303, 307, 308) and location.startswith("https://vplink.in/"):
-                    return location, None
+                    return urljoin(str(resp.url), location), None
+
                 body = await resp.text()
                 try:
                     data = json.loads(body)
                 except Exception:
-                    data = {}
-                short_url = str(data.get("shortenedUrl") or data.get("short_url") or "").strip()
-                if resp.status == 200 and short_url.startswith("https://vplink.in/"):
+                    data = None
+
+                short_url = _extract_short_url(data)
+                if resp.status == 200 and short_url and short_url.startswith("https://vplink.in/"):
                     return short_url, None
-                message = data.get("message") or data.get("error") or body[:250] or f"VPlink HTTP {resp.status}"
+
+                # /st may return a hidden HTML quick-link form instead of the
+                # final short URL. Submit that form rather than exposing HTML as an error.
+                if resp.status == 200 and "<form" in body.lower():
+                    parser = _QuickLinkFormParser()
+                    parser.feed(body)
+                    if parser.action:
+                        form_url = urljoin(str(resp.url), parser.action)
+                        async with session.post(
+                            form_url,
+                            data=parser.fields,
+                            allow_redirects=False,
+                            headers={"Referer": str(resp.url)},
+                        ) as form_resp:
+                            form_location = form_resp.headers.get("Location", "").strip()
+                            if form_resp.status in (301, 302, 303, 307, 308):
+                                final_url = urljoin(str(form_resp.url), form_location)
+                                if final_url.startswith("https://vplink.in/") and final_url.rstrip("/") != "https://vplink.in":
+                                    return final_url, None
+                            form_body = await form_resp.text()
+                            try:
+                                form_data = json.loads(form_body)
+                            except Exception:
+                                form_data = None
+                            short_url = _extract_short_url(form_data)
+                            if short_url and short_url.startswith("https://vplink.in/"):
+                                return short_url, None
+                            # Some installations return the short URL as plain text.
+                            plain = form_body.strip()
+                            if plain.startswith("https://vplink.in/") and "<" not in plain and len(plain) < 500:
+                                return plain, None
+                            body = form_body or body
+                            data = form_data
+
+                message = ""
+                if isinstance(data, dict):
+                    message = data.get("message") or data.get("error") or ""
+                if not message:
+                    message = f"VPlink returned an unexpected response (HTTP {resp.status}): {body[:180]}"
                 return None, str(message)
     except Exception as exc:
         return None, str(exc)
