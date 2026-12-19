@@ -67,9 +67,6 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;ba
 <link rel="icon" href="/assets/diablo-app-icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/diablo-app-icon.svg">
 <script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(err => console.warn("PWA service worker:", err)));
-}
 </script>
 </head>
 <body>
