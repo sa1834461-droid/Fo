@@ -19,6 +19,7 @@ import ssl
 import string
 import struct
 import sys
+import threading
 import time
 import traceback
 import uuid
@@ -76,22 +77,71 @@ CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_HOST = "0.0.0.0"
 WEB_PORT = int(os.environ.get("PORT", 30000))
 
-ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
-TOKEN_CACHE_FILE = os.path.join(CURRENT_DIR, "token_cache.json")
-DEVICES_FILE = os.path.join(CURRENT_DIR, "devices.json")
-GLORY_FILE = os.path.join(CURRENT_DIR, "glory.json")
-CLAN_HISTORY_FILE = os.path.join(CURRENT_DIR, "clan_history.json")
-USERS_FILE = os.path.join(CURRENT_DIR, "users.json")
-COUPONS_FILE = os.path.join(CURRENT_DIR, "coupons.json")
-TASK_LINKS_FILE = os.path.join(CURRENT_DIR, "vplink_tasks.json")
-NOTICES_FILE = os.path.join(CURRENT_DIR, "notices.json")
-TEAMS_DIR = os.path.join(CURRENT_DIR, "teams")
+# Railway Volume persistence: set RAILWAY_VOLUME_MOUNT_PATH to the Volume mount
+# (normally /data). Keep application code/templates on the deploy filesystem.
+DATA_DIR = os.path.abspath(os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "").strip() or CURRENT_DIR)
+os.makedirs(DATA_DIR, exist_ok=True)
+ACCOUNTS_FILE = os.path.join(DATA_DIR, "accounts.json")
+TOKEN_CACHE_FILE = os.path.join(DATA_DIR, "token_cache.json")
+DEVICES_FILE = os.path.join(DATA_DIR, "devices.json")
+GLORY_FILE = os.path.join(DATA_DIR, "glory.json")
+CLAN_HISTORY_FILE = os.path.join(DATA_DIR, "clan_history.json")
+USERS_FILE = os.path.join(DATA_DIR, "users.json")
+COUPONS_FILE = os.path.join(DATA_DIR, "coupons.json")
+TASK_LINKS_FILE = os.path.join(DATA_DIR, "vplink_tasks.json")
+NOTICES_FILE = os.path.join(DATA_DIR, "notices.json")
+TEAMS_DIR = os.path.join(DATA_DIR, "teams")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
 ASSETS_DIR = os.path.join(CURRENT_DIR, "assets")
+
+# On the first Volume-backed boot, preserve existing JSON data and team files.
+if DATA_DIR != CURRENT_DIR:
+    for _name in ("accounts.json", "token_cache.json", "devices.json", "glory.json",
+                  "clan_history.json", "users.json", "coupons.json",
+                  "vplink_tasks.json", "notices.json"):
+        _src, _dst = os.path.join(CURRENT_DIR, _name), os.path.join(DATA_DIR, _name)
+        if os.path.isfile(_src) and not os.path.exists(_dst):
+            try:
+                import shutil
+                shutil.copy2(_src, _dst)
+            except OSError as _copy_error:
+                print(f"[DIABLO WARN] Could not migrate {_name} to Volume: {_copy_error}")
+    _old_teams = os.path.join(CURRENT_DIR, "teams")
+    if os.path.isdir(_old_teams):
+        try:
+            import shutil
+            os.makedirs(TEAMS_DIR, exist_ok=True)
+            for _entry in os.listdir(_old_teams):
+                _src = os.path.join(_old_teams, _entry)
+                _dst = os.path.join(TEAMS_DIR, _entry)
+                if os.path.isfile(_src) and not os.path.exists(_dst):
+                    shutil.copy2(_src, _dst)
+        except OSError as _copy_error:
+            print(f"[DIABLO WARN] Could not migrate team files to Volume: {_copy_error}")
 
 os.makedirs(TEAMS_DIR, exist_ok=True)
 os.makedirs(TEMPLATES_DIR, exist_ok=True)
 os.makedirs(ASSETS_DIR, exist_ok=True)
+
+_JSON_WRITE_LOCK = __import__("threading").RLock()
+
+def _write_json_atomic(path: str, data: Any, *, indent: Optional[int] = 2,
+                       separators: Optional[tuple] = None, default=None) -> None:
+    """Write JSON atomically so concurrent requests never read a half-written file."""
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    with _JSON_WRITE_LOCK:
+        try:
+            with open(tmp, "w", encoding="utf-8") as _fp:
+                json.dump(data, _fp, indent=indent, separators=separators, default=default)
+                _fp.flush()
+                os.fsync(_fp.fileno())
+            os.replace(tmp, path)
+        finally:
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except OSError:
+                pass
 
 TOKEN_CACHE_TTL = 21600
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "plznijer")
@@ -493,8 +543,7 @@ def load_users() -> dict:
 
 
 def save_users(users: dict):
-    with open(USERS_FILE, "w", encoding="utf-8") as f:
-        json.dump(users, f, indent=2)
+    _write_json_atomic(USERS_FILE, users)
 
 
 def load_coupons() -> dict:
@@ -513,8 +562,7 @@ def load_coupons() -> dict:
 
 
 def save_coupons(coupons: dict):
-    with open(COUPONS_FILE, "w", encoding="utf-8") as f:
-        json.dump(coupons, f, indent=2)
+    _write_json_atomic(COUPONS_FILE, coupons)
 
 
 def load_notices() -> list:
@@ -528,8 +576,7 @@ def load_notices() -> list:
 
 
 def save_notices(notices: list):
-    with open(NOTICES_FILE, "w", encoding="utf-8") as f:
-        json.dump(notices, f, indent=2)
+    _write_json_atomic(NOTICES_FILE, notices)
 
 
 def _hash_password(pw: str) -> str:
@@ -581,8 +628,7 @@ def save_team_file(clan_id: str, region: str, accounts: list, group_id: Optional
         "created_at": time.time(),
         "accounts": accounts,
     }
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+    _write_json_atomic(path, data)
     _invalidate_teams_memo()
     return gid
 
@@ -3644,8 +3690,7 @@ def load_vplink_tasks() -> list:
 
 
 def save_vplink_tasks(tasks: list):
-    with open(TASK_LINKS_FILE, "w", encoding="utf-8") as f:
-        json.dump(tasks, f, indent=2)
+    _write_json_atomic(TASK_LINKS_FILE, tasks)
 
 
 async def _vplink_shorten(long_url: str) -> tuple:
